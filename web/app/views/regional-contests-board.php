@@ -10,14 +10,16 @@ $regionalContestsBoardHeight = $regionalContestsBoardHeight ?? RegionalContest::
 $regionalContestsPayload = RegionalContest::buildClientPayload($regionalContests, $regionalContestsBoardHeight);
 $regionalContestsJson = json_encode($regionalContestsPayload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
 $regionalContestsMapUrl = HTML::url('/data/china-map.geojson');
-$regionalContestsLeftEvents = [];
-$regionalContestsRightEvents = [];
+$icpcTurnTime = strtotime('2027-01-01');
+$lastBottomTime = $icpcTurnTime;
+$axisEvents = ['left' => [], 'right' => []];
 foreach ($regionalContests as $event) {
-    if (($event['side'] ?? 'left') === 'right') {
-        $regionalContestsRightEvents[] = $event;
-    } else {
-        $regionalContestsLeftEvents[] = $event;
+    $axis = $event['side'];
+    if ($axis === 'left' && $event['timestamp'] >= $icpcTurnTime) {
+        $axis = 'bottom';
+        $lastBottomTime = max($lastBottomTime, $event['timestamp']);
     }
+    $axisEvents[$axis][] = $event;
 }
 ?>
 <style>
@@ -81,6 +83,29 @@ foreach ($regionalContests as $event) {
 }
 .regional-contests-side-right {
     right: 0;
+}
+.regional-contests-side-bottom {
+    top: auto;
+    bottom: 12px;
+    left: 24px;
+    right: min(430px, 30%);
+    width: auto;
+    height: 0;
+}
+.regional-contests-side-bottom .regional-contests-axis-line {
+    inset: 0;
+    border: 0;
+    border-top: 2px dashed #B6C5D8;
+}
+.regional-contests-side-bottom .regional-contests-axis-point {
+    top: 0;
+    left: var(--axis-x);
+}
+.regional-contests-side-bottom .regional-contests-axis-time {
+    top: auto;
+    bottom: 10px;
+    left: 0;
+    transform: translateX(calc(0% - var(--axis-x)));
 }
 .regional-contests-axis-line {
     position: absolute;
@@ -160,6 +185,12 @@ foreach ($regionalContests as $event) {
     left: auto;
     right: 58px;
 }
+.regional-contests-card-bottom {
+    bottom: 32px;
+    left: var(--axis-x);
+    width: min(340px, 100%);
+    transform: translateX(calc(0% - var(--axis-x)));
+}
 .regional-contests-card-title {
     font-size: 16px;
     font-weight: 700;
@@ -238,66 +269,46 @@ foreach ($regionalContests as $event) {
                     <g class="regional-contests-connector-layer"></g>
                 </svg>
 
-                <div class="regional-contests-side regional-contests-side-left">
-                    <div class="regional-contests-axis-line"></div>
-                    <?php foreach ($regionalContestsLeftEvents as $event): ?>
-                        <?php
-                        $axisTop = round(20 + ($regionalContestsBoardHeight - 40) * $event['position_pct'] / 100);
-                        $cardTop = max(8, min($regionalContestsBoardHeight - 210, $axisTop + 14));
-                        $location = $event['city_name'];
-                        if ($event['venue'] !== '') {
-                            $location .= ' / ' . $event['venue'];
-                        }
-                        $cardColor = $event['side'] === 'right' ? '#D9534F' : '#337AB7';
-                        ?>
-                        <div class="regional-contests-axis-point" data-event-id="<?= (int)$event['id'] ?>" style="top: <?= $axisTop ?>px;">
-                            <span class="regional-contests-axis-dot" style="background: <?= HTML::escape($cardColor) ?>;"></span>
-                            <span class="regional-contests-axis-time"><?= HTML::escape($event['display_time']) ?></span>
-                        </div>
-                        <div class="regional-contests-card regional-contests-card-left" data-event-id="<?= (int)$event['id'] ?>"<?= $event['contest_url'] !== '' ? ' data-href="' . HTML::escape($event['contest_url']) . '"' : '' ?> style="top: <?= $cardTop ?>px; border-left-color: <?= HTML::escape($cardColor) ?>;">
-                            <div class="regional-contests-card-title"><?= HTML::escape($event['title']) ?></div>
-                            <div class="regional-contests-card-city"><?= HTML::escape($location) ?></div>
-                            <?php if ($event['teams_summary'] !== ''): ?>
-                                <div class="regional-contests-card-meta"><?= nl2br(HTML::escape($event['teams_summary'])) ?></div>
-                            <?php endif ?>
-                            <?php if ($event['note'] !== ''): ?>
-                                <div class="regional-contests-card-note"><?= nl2br(HTML::escape($event['note'])) ?></div>
-                            <?php endif ?>
-                        </div>
-                    <?php endforeach ?>
-                </div>
-
-                <div class="regional-contests-side regional-contests-side-right">
-                    <div class="regional-contests-axis-line"></div>
-                    <?php foreach ($regionalContestsRightEvents as $event): ?>
-                        <?php
-                        $axisTop = round(20 + ($regionalContestsBoardHeight - 40) * $event['position_pct'] / 100);
-                        $cardTop = max(8, min($regionalContestsBoardHeight - 210, $axisTop + 14));
-                        $location = $event['city_name'];
-                        if ($event['venue'] !== '') {
-                            $location .= ' / ' . $event['venue'];
-                        }
-                        $cardColor = $event['side'] === 'right' ? '#D9534F' : '#337AB7';
-                        ?>
-                        <div class="regional-contests-axis-point" data-event-id="<?= (int)$event['id'] ?>" style="top: <?= $axisTop ?>px;">
-                            <span class="regional-contests-axis-dot" style="background: <?= HTML::escape($cardColor) ?>;"></span>
-                            <span class="regional-contests-axis-time"><?= HTML::escape($event['display_time']) ?></span>
-                        </div>
-                        <div class="regional-contests-card regional-contests-card-right" data-event-id="<?= (int)$event['id'] ?>"<?= $event['contest_url'] !== '' ? ' data-href="' . HTML::escape($event['contest_url']) . '"' : '' ?> style="top: <?= $cardTop ?>px; right: 58px; border-left-color: <?= HTML::escape($cardColor) ?>;">
-                            <div class="regional-contests-card-title"><?= HTML::escape($event['title']) ?></div>
-                            <div class="regional-contests-card-city"><?= HTML::escape($location) ?></div>
-                            <?php if ($event['teams_summary'] !== ''): ?>
-                                <div class="regional-contests-card-meta"><?= nl2br(HTML::escape($event['teams_summary'])) ?></div>
-                            <?php endif ?>
-                            <?php if ($event['note'] !== ''): ?>
-                                <div class="regional-contests-card-note"><?= nl2br(HTML::escape($event['note'])) ?></div>
-                            <?php endif ?>
-                        </div>
-                    <?php endforeach ?>
-                </div>
+                <?php foreach ($axisEvents as $axis => $events): ?>
+                    <div class="regional-contests-side regional-contests-side-<?= $axis ?>">
+                        <div class="regional-contests-axis-line"></div>
+                        <?php foreach ($events as $event): ?>
+                            <?php
+                            if ($axis === 'bottom') {
+                                $pct = round(100 * ($event['timestamp'] - $icpcTurnTime) / max(1, $lastBottomTime - $icpcTurnTime), 4);
+                                $pointStyle = $cardStyle = "--axis-x: {$pct}%;";
+                            } else {
+                                $axisTop = round(20 + ($regionalContestsBoardHeight - 40) * $event['position_pct'] / 100);
+                                $cardTop = max(8, min($regionalContestsBoardHeight - 210, $axisTop + 14));
+                                $pointStyle = "top: {$axisTop}px;";
+                                $cardStyle = "top: {$cardTop}px;";
+                            }
+                            $location = $event['city_name'];
+                            if ($event['venue'] !== '') {
+                                $location .= ' / ' . $event['venue'];
+                            }
+                            $cardColor = $axis === 'right' ? '#D9534F' : '#337AB7';
+                            ?>
+                            <div class="regional-contests-axis-point" data-event-id="<?= (int)$event['id'] ?>" style="<?= $pointStyle ?>">
+                                <span class="regional-contests-axis-dot" style="background: <?= $cardColor ?>;"></span>
+                                <span class="regional-contests-axis-time"><?= HTML::escape($event['display_time']) ?></span>
+                            </div>
+                            <div class="regional-contests-card regional-contests-card-<?= $axis ?>" data-event-id="<?= (int)$event['id'] ?>"<?= $event['contest_url'] !== '' ? ' data-href="' . HTML::escape($event['contest_url']) . '"' : '' ?> style="<?= $cardStyle ?> border-left-color: <?= $cardColor ?>;">
+                                <div class="regional-contests-card-title"><?= HTML::escape($event['title']) ?></div>
+                                <div class="regional-contests-card-city"><?= HTML::escape($location) ?></div>
+                                <?php if ($event['teams_summary'] !== ''): ?>
+                                    <div class="regional-contests-card-meta"><?= nl2br(HTML::escape($event['teams_summary'])) ?></div>
+                                <?php endif ?>
+                                <?php if ($event['note'] !== ''): ?>
+                                    <div class="regional-contests-card-note"><?= nl2br(HTML::escape($event['note'])) ?></div>
+                                <?php endif ?>
+                            </div>
+                        <?php endforeach ?>
+                    </div>
+                <?php endforeach ?>
             </div>
         </div>
-        <div class="regional-contests-legend">时间轴独立贴在页面左右边缘，中间地图单独绘制，连线只负责把两者接起来。</div>
+        <div class="regional-contests-legend">ICPC 从左侧向下读，<?= date('Y-m-d', $icpcTurnTime) ?> 起沿底边向右；CCPC 始终沿右侧向下。</div>
         <script>
         (function() {
             var board = document.getElementById(<?= json_encode($regionalContestsBoardId) ?>);
@@ -415,8 +426,6 @@ foreach ($regionalContests as $event) {
 
                 var containerLeft = Math.max(16, containerRect.left - boardRect.left);
                 var containerRight = Math.min(boardWidth - 16, containerRect.right - boardRect.left);
-                var leftAxisX = 24;
-                var rightAxisX = boardWidth - 24;
 
                 var leftCardWidth = Math.min(390, Math.max(240, containerLeft - 88));
                 var rightCardWidth = Math.min(390, Math.max(240, boardWidth - containerRight - 88));
@@ -512,19 +521,25 @@ foreach ($regionalContests as $event) {
                         x: mapLeft + markerLocal.x,
                         y: mapTop + markerLocal.y
                     };
-                    var axisX = event.side === 'right' ? rightAxisX : leftAxisX;
-                    var axisY = event.timeline_y;
-                    var firstControlX = event.side === 'right' ? marker.x + 70 : marker.x - 70;
-                    var secondControlX = event.side === 'right' ? axisX - 120 : axisX + 120;
+                    var point = board.querySelector('.regional-contests-axis-point[data-event-id="' + event.id + '"]');
+                    var pointRect = point.getBoundingClientRect();
+                    var axisX = pointRect.left - boardRect.left;
+                    var axisY = pointRect.top - boardRect.top;
+                    var onBottom = point.parentNode.classList.contains('regional-contests-side-bottom');
+                    var direction = event.side === 'right' ? 1 : -1;
+                    var firstControlX = marker.x + (onBottom ? 0 : direction * 70);
+                    var firstControlY = marker.y + (onBottom ? 70 : 0);
+                    var secondControlX = axisX - (onBottom ? 0 : direction * 120);
+                    var secondControlY = axisY - (onBottom ? 120 : 0);
                     var connectorColor = event.side === 'right' ? '#D9534F' : '#337AB7';
 
                     var connector = document.createElementNS('http://www.w3.org/2000/svg', 'path');
                     connector.setAttribute(
                         'd',
                         'M' + marker.x.toFixed(2) + ' ' + marker.y.toFixed(2)
-                        + ' C ' + firstControlX.toFixed(2) + ' ' + marker.y.toFixed(2)
-                        + ', ' + secondControlX.toFixed(2) + ' ' + axisY.toFixed(2)
-                        + ', ' + axisX + ' ' + axisY.toFixed(2)
+                        + ' C ' + firstControlX.toFixed(2) + ' ' + firstControlY.toFixed(2)
+                        + ', ' + secondControlX.toFixed(2) + ' ' + secondControlY.toFixed(2)
+                        + ', ' + axisX.toFixed(2) + ' ' + axisY.toFixed(2)
                     );
                     connector.setAttribute('fill', 'none');
                     connector.setAttribute('stroke', connectorColor);
