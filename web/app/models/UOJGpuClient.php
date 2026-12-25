@@ -125,7 +125,9 @@ final class UOJGpuClient {
             $info = $test['verdict'] ?? '';
             $ms = $test['time'] ?? null;
             $kb = $test['memory'] ?? null;
+            $init = $test['cuda_init_ms'] ?? 0;
             if (!is_int($ms) || $ms < 0 || $ms > 180000 || !is_int($kb) || $kb < 0 || $kb > 2147483647
+                || !is_int($init) || $init < 0 || $init > 1000
                 || !in_array($info, ['Accepted', 'Wrong Answer', 'Runtime Error', 'Time Limit Exceeded',
                     'Memory Limit Exceeded', 'Output Limit Exceeded'], true)) {
                 return null;
@@ -135,13 +137,21 @@ final class UOJGpuClient {
             $time += $ms;
             $memory = max($memory, $kb);
             $attrs = "time=\"$ms\" memory=\"$kb\"";
+            // The worker already excluded CUDA initialization. Older workers report only wall time.
+            $timing = '';
+            if ($init > 0) {
+                $wall = $ms + $init;
+                $timing = '<info-block title="计时明细">'
+                    ."进程总用时 {$wall} ms，扣除 CUDA 初始化 {$init} ms，计入 {$ms} ms。"
+                    .'</info-block>';
+            }
             if ($custom) {
                 $verdict = $ac ? 'Success' : $info;
-                $details .= "<custom-test info=\"$verdict\" $attrs><out>".$text($test['output'] ?? '').'</out></custom-test>';
+                $details .= "<custom-test info=\"$verdict\" $attrs>$timing<out>".$text($test['output'] ?? '').'</out></custom-test>';
             } else {
                 $n = $i + 1;
                 $points = $ac ? round(100 / count($tests), 4) : 0;
-                $details .= "<test num=\"$n\" info=\"$info\" score=\"$points\" $attrs></test>";
+                $details .= "<test num=\"$n\" info=\"$info\" score=\"$points\" $attrs>$timing</test>";
             }
         }
         return ['status' => 'Judged', 'time' => $time, 'memory' => $memory,
