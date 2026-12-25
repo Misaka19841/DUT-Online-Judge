@@ -2,14 +2,6 @@
 
 /** Only the superuser configures destinations. Never forward the main judger password. */
 final class UOJGpuClient {
-    private static function isLocalHost(string $host): bool {
-        if (in_array($host, ['127.0.0.1', 'localhost', '[::1]'], true)) {
-            return true;
-        }
-        return filter_var($host, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4)
-            && preg_match('/^(?:10\.|192\.168\.|172\.(?:1[6-9]|2[0-9]|3[01])\.)/', $host);
-    }
-
     public static function servers($raw): array {
         if (!is_string($raw) || strlen($raw) > 4096) {
             throw new InvalidArgumentException('GPU 评测机地址格式错误或过长。');
@@ -25,9 +17,8 @@ final class UOJGpuClient {
             if (!filter_var($url, FILTER_VALIDATE_URL) || !$parts || empty($parts['host'])
                 || array_diff(array_keys($parts), ['scheme', 'host', 'port'])
                 || ($parts['port'] ?? 1) === 0
-                || ($parts['scheme'] !== 'https' && !($parts['scheme'] === 'http'
-                    && self::isLocalHost($parts['host'])))) {
-                throw new InvalidArgumentException('请填写 HTTPS 根地址，或使用 HTTP 的回环地址、内网 IPv4 地址。');
+                || !in_array($parts['scheme'] ?? '', ['http', 'https'], true)) {
+                throw new InvalidArgumentException('请填写 HTTP 或 HTTPS 根地址，可带端口，请勿附加路径、参数或登录信息。');
             }
             $servers[$url] = true;
         }
@@ -64,7 +55,7 @@ final class UOJGpuClient {
             }
         ]);
         if (strpos($url, 'http://') === 0) {
-            // Keep local addresses and credentials away from system HTTP proxies.
+            // Send the bearer token directly to the configured HTTP endpoint.
             curl_setopt($ch, CURLOPT_PROXY, '');
         }
         if ($fields !== null) {

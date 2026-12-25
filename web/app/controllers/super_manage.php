@@ -363,7 +363,7 @@ $submission_frequency_form->runAtServer();
 
 $gpu_servers_form = new UOJForm('gpu_servers');
 $gpu_servers_form->input_config = ['class' => 'col-sm-9'];
-$gpu_servers_form->addInput('gpu_servers', ['type' => 'text', 'placeholder' => 'https://gpu1.example.edu;https://gpu2.example.edu'],
+$gpu_servers_form->addInput('gpu_servers', ['type' => 'text', 'placeholder' => 'http://gpu1.example.edu:10090;https://gpu2.example.edu'],
     'GPU 评测机地址', UOJContext::getMeta('gpu_servers') ?? '',
     function ($value, &$vdata) {
         try {
@@ -1111,7 +1111,7 @@ php <?= HTML::escape($db_cli_path) ?> restore card_game_new /path/to/card-game-b
     <?php $submission_frequency_form->printHTML() ?>
 
     <h4>GPU 评测</h4>
-    <p class="text-muted">评测机地址用分号分隔。穿透时使用 HTTPS。回环地址和内网 IPv4 可使用 HTTP，令牌和题包会明文传输，仅限可信网络。
+    <p class="text-muted">请填写 HTTP 或 HTTPS 根地址，多个地址用分号分隔。使用 HTTP 时，DOJ 到该地址之间的共享令牌、提交代码和题包会明文传输。
         各评测机共用令牌。留空地址或全部不可用时，GPU 提交将返回 Judgment Failed 并注明原因，普通题不受影响。</p>
     <?php $gpu_servers_form->printHTML() ?>
     
