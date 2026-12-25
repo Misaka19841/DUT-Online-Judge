@@ -19,6 +19,9 @@ judger/judge_client/1/.conf.json
 web/test.php
 web/public/test.php
 
+# Keep one-off database migrations local
+/migrations/
+
 # Runtime data
 web/app/storage/
 judger/judge_client/1/log/

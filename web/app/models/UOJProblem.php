@@ -42,7 +42,7 @@ class UOJProblem {
             ? "select coalesce(-min(bank_no), 0) from problems where bank_no < 0"
             : "select coalesce(max(bank_no), 0) from problems where bank_no > 0");
         if ($number === false) {
-            throw new RuntimeException('读取题库编号失败，请检查题库迁移。');
+            throw new RuntimeException('读取题库编号失败，请检查 problems 表的 bank_no 字段。');
         }
         return (int)$number;
     }
