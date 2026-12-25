@@ -6,30 +6,6 @@ if ($myUser == null || !isSuperUser($myUser)) {
 	UOJResponse::page403();
 }
 
-$cur_tab = $_GET['tab'] ?? 'users';
-$can_update_platform = Auth::id() === 'admin';
-if ($cur_tab === 'update' || isset($_POST['submit-platform_update'])) {
-    if (!$can_update_platform || $cur_tab !== 'update') {
-        UOJResponse::page403();
-    }
-    $platform_update_form = new UOJForm('platform_update');
-    $platform_update_form->submit_button_config = [
-        'text' => '更新平台',
-        'class_str' => 'btn btn-primary',
-        'align' => 'left'
-    ];
-    $platform_update_form->succ_href = '/super-manage/update';
-    $platform_update_form->handle = static function () {
-        if (UOJContext::requestMethod() !== 'POST' || Auth::id() !== 'admin') {
-            UOJResponse::page403();
-        }
-        $_SESSION['platform_update_result'] = UOJPlatformUpdate::pull();
-    };
-    $platform_update_form->runAtServer();
-    $platform_update_result = $_SESSION['platform_update_result'] ?? null;
-    unset($_SESSION['platform_update_result']);
-}
-
 $user_form = new UOJForm('user');
 $user_form->addInput('username', 'text', '用户名', '',
 	function ($username) {
@@ -694,6 +670,7 @@ $safemode_code_lines = implode("\n", array_map(function($row) {
 }, $safemode_codes));
 $db_cli_path = UOJContext::documentRoot() . '/app/db_cli.php';
 
+$cur_tab = isset($_GET['tab']) ? $_GET['tab'] : 'users';
 if ($cur_tab === 'database' && !$can_manage_database_backup) {
         UOJResponse::page403();
 }
@@ -725,10 +702,6 @@ $tabs_info = [
         'database' => [
                 'name' => '数据库',
                 'url' => '/super-manage/database'
-        ],
-        'update' => [
-                'name' => '平台更新',
-                'url' => '/super-manage/update'
         ],
         'problems' => [
                 'name' => '题目批量',
@@ -762,9 +735,6 @@ $tabs_info = [
 ];
 if (!$can_manage_database_backup) {
         unset($tabs_info['database']);
-}
-if (!$can_update_platform) {
-        unset($tabs_info['update']);
 }
 
 //isset($tabs_info[$cur_tab]) || UOJResponse::page404();
@@ -849,20 +819,6 @@ requireLib('morris');
 				<h4>隐藏评论</h4>
 				<?php $comment_hider->printHTML(); ?>
 			</div>
-                <?php elseif ($cur_tab === 'update'): ?>
-                        <div class="panel panel-default">
-                                <div class="panel-heading">平台更新</div>
-                                <div class="panel-body">
-                                        <?php if ($platform_update_result !== null): ?>
-                                                <div role="status" class="alert alert-<?= $platform_update_result['ok'] ? 'success' : 'danger' ?>">
-                                                        <?= HTML::escape($platform_update_result['message']) ?>
-                                                </div>
-                                        <?php endif ?>
-                                        <p>在容器的项目根目录执行 <code>git pull --ff-only</code>，从当前分支的上游拉取更新。</p>
-                                        <p class="text-muted">分支已分叉或更新会覆盖本地修改时，Git 会停止更新。容器不会重启。</p>
-                                        <?php $platform_update_form->printHTML() ?>
-                                </div>
-                        </div>
                 <?php elseif ($cur_tab === 'database'): ?>
                         <div class="panel panel-default">
                                 <div class="panel-heading">使用说明</div>
