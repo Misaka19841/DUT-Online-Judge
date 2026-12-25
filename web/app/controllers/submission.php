@@ -46,11 +46,13 @@ $problem = UOJProblem::info();
 if ($can_see_minor) {
     $minor_rejudge_form = new UOJForm('minorrejudge');
     $minor_rejudge_form->handle = function() {
-        UOJSubmission::cur()->rejudge([
+        $tid = UOJSubmission::cur()->rejudge([
             'reason_text' => '管理员偷偷重测该提交记录',
             'major' => false
         ]);
-        $tid = DB::insert_id();
+        if (!$tid) {
+            UOJResponse::message('未能获取重测记录编号，请返回提交页查看测评历史。');
+        }
         redirectTo(UOJSubmission::cur()->getUriForNewTID($tid));
     };
     $minor_rejudge_form->submit_button_config['class_str'] = 'btn btn-primary';

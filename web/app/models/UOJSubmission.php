@@ -289,14 +289,12 @@ class UOJSubmission {
             ["score", ">=", 97]
         ], $cfg);
 	}
-    /**
-     * @param array $subs an array in the form of [['id' => xxx, 'contest_id' => xxx], ...]
-     */
     public static function rejudgeSubmission($sub, $cfg = []) {
-        static::rejudgeSubmissions([$sub], $cfg);
+        return static::rejudgeSubmissions([$sub], $cfg);
     }
     /**
      * @param array $subs an array in the form of [['id' => xxx, 'contest_id' => xxx], ...]
+     * @return string|null The new history ID for a single minor rejudge.
      */
     public static function rejudgeSubmissions($subs, $cfg = []) {
         $bucket = [];
@@ -307,12 +305,14 @@ class UOJSubmission {
             }
             $bucket[$h][] = $sub;
         }
-        foreach ($bucket as $h => $b) {
-            static::rejudgeSimilarSubmissions($b, $cfg);
+        $tid = null;
+        foreach ($bucket as $b) {
+            $tid = static::rejudgeSimilarSubmissions($b, $cfg);
         }
         if ($bucket) {
             UOJGpuQueue::kick();
         }
+        return count($bucket) === 1 ? $tid : null;
     }
     /**
      * @param array $subs an array in the form of [['id' => xxx, 'contest_id' => xxx], ...]
@@ -404,17 +404,21 @@ class UOJSubmission {
                         $id, $cfg['set_q']['judge_reason'], $cfg['set_q']['result'], $cfg['set_q']['status'], 0
                     ];
                 }
-                DB::insert([
+                $inserted = DB::insert([
                     "insert into submissions_history",
                     DB::bracketed_fields($history_fields),
                     "values", DB::tuples($cur_vals)
                 ]);
+                // Queue queries can reset the connection's insert_id before the redirect.
+                if ($inserted && count($subs) === 1) {
+                    return (string)DB::insert_id();
+                }
             }
         }
 
     }
     public function rejudge($cfg = []) {
-        static::rejudgeSubmissions([$this->info], $cfg);
+        return static::rejudgeSubmission($this->info, $cfg);
     }
 
     public function __construct($info) {
