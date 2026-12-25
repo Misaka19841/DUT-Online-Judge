@@ -349,7 +349,7 @@ class HTML {
 		return implode("&", $r);
 	}
 	
-	public static function purifier() {
+	public static function purifier(bool $allow_hints = false) {
 		$cfg = HTMLPurifier_Config::createDefault();
 
 		$cache_path = UOJContext::storagePath().'/tmp/htmlpurifier';
@@ -368,6 +368,11 @@ class HTML {
 		$def->addElement('aside',   'Block', 'Flow', 'Common');
 		$def->addElement('header',  'Block', 'Flow', 'Common');
 		$def->addElement('footer',  'Block', 'Flow', 'Common');
+		if ($allow_hints) {
+			// Keep hints closed and only allow summary inside details.
+			$def->addElement('details', 'Block', 'Optional: summary | Flow | #PCDATA', [], ['class' => 'Class']);
+			$def->addElement('summary', false, 'Inline', []);
+		}
 		
 		return new HTMLPurifier($cfg);
     }

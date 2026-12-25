@@ -900,6 +900,9 @@ php <?= HTML::escape($db_cli_path) ?> restore card_game_new /path/to/card-game-b
                                         <p>上传一个总压缩包。系统会自动识别其中的多个单题包并逐题导入；如果上传的本身就是单题包，也会按单题处理。</p>
                                         <p>单题包内部固定读取 <code>title.txt</code>、<code>statement.md</code>、<code>data.zip</code>；如果是目录形式，也支持用 <code>data/</code> 目录代替 <code>data.zip</code>。导入后默认隐藏、默认无标签，不会根据包内信息直接挂比赛。</p>
                                         <p>协议只有一版：单题包内部固定为 <code>title.txt</code>、<code>statement.md</code>、<code>data.zip</code>。外层压缩包只作为批量承载多个单题包的容器。</p>
+                                        <p>在 <code>statement.md</code> 中可插入默认收起的提示。每行以 <code>&gt;</code> 开头，多条提示之间留一个空行。提示属于公开题面，下载 Markdown 时也能看到。</p>
+                                        <pre>&gt; [!HINT] 第一步
+&gt; 先确定每个张量的形状。</pre>
                                         <form method="post" enctype="multipart/form-data" class="form-horizontal">
                                                 <input type="hidden" name="_token" value="<?= crsf_token() ?>">
                                                 <input type="hidden" name="problem_import_submit" value="1">

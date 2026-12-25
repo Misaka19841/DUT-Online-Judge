@@ -7,6 +7,7 @@ function blog_editor_init(name, editor_config) {
 		type: 'blog'
 	}, editor_config);
 
+	var can_insert_hint = name == 'problem' && editor_config.type == 'blog';
 	if (editor_config.type == 'quiz') {
 		editor_config.type = 'blog';
 	}
@@ -43,6 +44,26 @@ function blog_editor_init(name, editor_config) {
 		.append(bold_btn)
 		.append(italic_btn)
 	);
+	if (can_insert_hint) {
+		var hint_btn = $('<button type="button" class="btn btn-default btn-sm">插入提示</button>');
+		hint_btn.tooltip({ container: 'body', title: '把选中的内容设为默认收起的提示' });
+		all_btn.push(hint_btn);
+		toolbar.append($('<div class="btn-group"></div>').append(hint_btn));
+		hint_btn.click(function() {
+			var from = codeeditor.getCursor('from');
+			var to = codeeditor.getCursor('to');
+			var selected = codeeditor.getSelection();
+			var prefix = from.ch ? '\n\n' : (from.line ? '\n' : '');
+			var suffix = to.ch < codeeditor.getLine(to.line).length ? '\n\n' : '\n';
+			var body = selected || '在这里填写提示';
+			codeeditor.replaceSelection(prefix + '> [!HINT]\n' + body.replace(/^/gm, '> ') + suffix, 'end');
+			if (!selected) {
+				var line = from.line + prefix.length + 1;
+				codeeditor.setSelection({line: line, ch: 2}, {line: line, ch: 2 + body.length});
+			}
+			codeeditor.focus();
+		});
+	}
 	
 	function set_saved(val) {
 		is_saved = val;

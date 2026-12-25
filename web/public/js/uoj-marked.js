@@ -18,6 +18,7 @@ var block = {
   heading: /^ *(#{1,6}) *([^\n]+?) *#* *(?:\n+|$)/,
   nptable: noop,
   lheading: /^([^\n]+)\n *(=|-){3,} *\n*/,
+  hint: /^ {0,3}> *\[!HINT\](?: +([^\n]*))?\n((?: {0,3}>[^\n]*(?:\n|$))+)/i,
   blockquote: /^( *>[^\n]+(\n[^\n]+)*\n*)+/,
   list: /^( *)(bull) [\s\S]+?(?:hr|\n{2,}(?! )(?!\1bull )\n*|\s*$)/,
   html: /^ *(?:comment|closed|closing) *(?:\n{2,}|\s*$)/,
@@ -246,6 +247,16 @@ Lexer.prototype.token = function(src, top) {
       this.tokens.push({
         type: 'hr'
       });
+      continue;
+    }
+
+    // Only explicitly quoted lines belong to a hint. The next paragraph
+    // (or a second hint after a blank line) must remain independent.
+    if (top && (cap = this.rules.hint.exec(src))) {
+      src = src.substring(cap[0].length);
+      this.tokens.push({ type: 'hint_start', title: (cap[1] || '').trim() });
+      this.token(cap[2].replace(/^ {0,3}> ?/gm, ''), true);
+      this.tokens.push({ type: 'hint_end' });
       continue;
     }
 
@@ -993,6 +1004,16 @@ Parser.prototype.tok = function() {
       return '<div class="table-responsive">\n' + '<table' + tok_class + '>\n'
         + body
         + '</table>\n</div>\n';
+    }
+    case 'hint_start': {
+      var title = this.token.title ? ' ' + escape(this.token.title, true) : '';
+      return '<details class="uoj-hint"><summary>'
+        + '<span class="uoj-hint-show">展示提示</span>'
+        + '<span class="uoj-hint-hide">收起提示</span>'
+        + title + '</summary>\n';
+    }
+    case 'hint_end': {
+      return '</details>\n';
     }
     case 'blockquote_start': {
       var body = '';

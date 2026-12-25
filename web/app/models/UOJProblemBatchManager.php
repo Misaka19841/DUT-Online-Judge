@@ -607,7 +607,7 @@ class UOJProblemBatchManager {
         if ($statement_html === false) {
             throw new Exception('题面 Markdown 编译失败');
         }
-        return HTML::purifier()->purify($statement_html);
+        return HTML::purifier(true)->purify($statement_html);
     }
 
     private static function prepareDataZip(string $problem_dir, array $problem_cfg): string {

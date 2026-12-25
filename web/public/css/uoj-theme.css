@@ -61,6 +61,39 @@ a sub {
 	vertical-align: baseline
 }
 
+.uoj-hint {
+	margin: 1em 0;
+	padding: 0 14px;
+	border: 1px solid #c9dcec;
+	border-radius: 5px;
+}
+
+.uoj-hint > summary {
+	display: list-item;
+	padding: 10px 0;
+	color: #24628f;
+	font-weight: 600;
+	cursor: pointer;
+}
+
+.uoj-hint > summary:focus-visible {
+	outline: 2px solid currentColor;
+	outline-offset: 2px;
+}
+
+.uoj-hint[open] {
+	padding-bottom: 10px;
+}
+
+.uoj-hint > summary > .uoj-hint-hide,
+.uoj-hint[open] > summary > .uoj-hint-show {
+	display: none;
+}
+
+.uoj-hint[open] > summary > .uoj-hint-hide {
+	display: inline;
+}
+
 .uoj-quiz {
 	margin-left: 10px;
 	margin-right: 10px;
