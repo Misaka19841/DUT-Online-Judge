@@ -113,7 +113,7 @@ new Morris.Bar({
 	hoverCallback: function(index, options, content, row) {
 		var scr = row.score;
 		return '<div class="morris-hover-row-label">' + 'score: ' + scr + '</div>' +
-			'<div class="morris-hover-point">' + '<a href="/submissions?problem_id=' + <?= $problem['id'] ?> + '&amp;min_score=' + scr + '&amp;max_score=' + scr + '">' + 'number: ' + row.count + '</a>' + '</div>';
+			'<div class="morris-hover-point">' + '<a href="/submissions?problem_id=' + <?= json_encode(UOJProblem::cur()->publicNumber()) ?> + '&amp;min_score=' + scr + '&amp;max_score=' + scr + '">' + 'number: ' + row.count + '</a>' + '</div>';
 	},
 	resize: true
 });
@@ -140,7 +140,7 @@ new Morris.Line({
 	hoverCallback: function(index, options, content, row) {
 		var scr = row.score / 100;
 		return '<div class="morris-hover-row-label">' + 'score: &le;' + scr + '</div>' +
-			'<div class="morris-hover-point">' + '<a href="/submissions?problem_id=' + <?= $problem['id'] ?> + '&amp;max_score=' + scr + '">' + 'number: ' + row.count + '</a>' + '</div>';
+			'<div class="morris-hover-point">' + '<a href="/submissions?problem_id=' + <?= json_encode(UOJProblem::cur()->publicNumber()) ?> + '&amp;max_score=' + scr + '">' + 'number: ' + row.count + '</a>' + '</div>';
 	},
 	resize: true
 });
@@ -167,7 +167,7 @@ new Morris.Line({
 	hoverCallback: function(index, options, content, row) {
 		var scr = row.score / 100;
 		return '<div class="morris-hover-row-label">' + 'score: &ge;' + scr + '</div>' +
-			'<div class="morris-hover-point">' + '<a href="/submissions?problem_id=' + <?= $problem['id'] ?> + '&amp;min_score=' + scr + '">' + 'number: ' + row.count + '</a>' + '</div>';
+			'<div class="morris-hover-point">' + '<a href="/submissions?problem_id=' + <?= json_encode(UOJProblem::cur()->publicNumber()) ?> + '&amp;min_score=' + scr + '">' + 'number: ' + row.count + '</a>' + '</div>';
 	},
 	resize: true
 });

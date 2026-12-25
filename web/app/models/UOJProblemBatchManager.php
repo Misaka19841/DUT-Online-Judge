@@ -1,54 +1,28 @@
 <?php
 
 class UOJProblemBatchManager {
-    private static function normalizeUIntLike($x): ?string {
-        if (is_int($x)) {
-            return (string)$x;
-        }
-        if (is_string($x)) {
-            return $x;
-        }
-        return null;
-    }
-
+    // Keep numbers public until the point of lookup. "7" and "G7" are distinct.
     public static function parseProblemIdList(string $raw): array {
-        $raw = str_replace([',', "\r", "\n", "\t"], ' ', $raw);
-        $tokens = preg_split('/\s+/', trim($raw));
-        $ids = [];
-        $seen = [];
-
-        foreach ($tokens as $token) {
-            if ($token === '') {
-                continue;
+        $numbers = [];
+        foreach (preg_split('/[\s,]+/', trim($raw), -1, PREG_SPLIT_NO_EMPTY) as $token) {
+            $ends = explode('-', $token, 2);
+            $first = UOJProblem::parseNumber($ends[0]);
+            $last = UOJProblem::parseNumber($ends[1] ?? $ends[0]);
+            if ($first === null || $last === null || ($first < 0) !== ($last < 0) || abs($first) > abs($last)) {
+                throw new Exception('无效题号或区间：'.HTML::escape($token));
             }
-            if (preg_match('/^(\d+)-(\d+)$/', $token, $matches)) {
-                $l = (int)$matches[1];
-                $r = (int)$matches[2];
-                if ($l > $r) {
-                    throw new Exception("无效区间：{$token}");
-                }
-                for ($i = $l; $i <= $r; $i++) {
-                    if (!isset($seen[$i])) {
-                        $ids[] = (string)$i;
-                        $seen[$i] = true;
-                    }
-                }
-                continue;
+            if (isset($ends[1]) && abs($last) > UOJProblem::lastNumber($first < 0)) {
+                throw new Exception('区间超出该题库的题号范围：'.HTML::escape($token));
             }
-            if (!validateUInt($token)) {
-                throw new Exception("无效题号：{$token}");
-            }
-            $id = (int)$token;
-            if (!isset($seen[$id])) {
-                $ids[] = (string)$id;
-                $seen[$id] = true;
+            for ($i = abs($first); $i <= abs($last); $i++) {
+                $number = UOJProblem::formatNumber($first < 0 ? -$i : $i);
+                $numbers[$number] = $number;
             }
         }
-
-        if (!$ids) {
+        if (!$numbers) {
             throw new Exception('题号列表不能为空');
         }
-        return $ids;
+        return array_values($numbers);
     }
 
     public static function parseTags(string $raw): array {
@@ -112,7 +86,7 @@ class UOJProblemBatchManager {
             foreach ($contest_problem_pairs as $pair) {
                 $contest = UOJContest::query($pair['contest_id']);
                 if ($contest && $contest->progress() < CONTEST_FINISHED) {
-                    throw new Exception("题目 #{$problem->info['id']} 出现在未结束比赛中，不能公开");
+                    throw new Exception("题目 #{$problem->publicNumber()} 出现在未结束比赛中，不能公开");
                 }
             }
         }
@@ -135,40 +109,30 @@ class UOJProblemBatchManager {
         $problem->info['is_hidden'] = $is_hidden ? 1 : 0;
     }
 
-    public static function getCurrentMaxProblemId(): int {
-        $row = DB::selectFirst([
-            "select max(id) as max_id from problems"
-        ]);
-        if (!$row || $row['max_id'] === null) {
-            return 0;
+    public static function deleteProblemTailFrom($number): array {
+        $start = UOJProblem::parseNumber((string)$number);
+        if ($start === null) {
+            throw new Exception('请填写起始题号，例如 123 或 G5。');
         }
-        return (int)$row['max_id'];
+        return UOJProblem::withNumberLock(fn() => self::deleteBankTail($start));
     }
 
-    public static function deleteProblemTailFrom($first_delete_id): array {
-        $first_delete_id = self::normalizeUIntLike($first_delete_id);
-        if ($first_delete_id === null || !validateUInt($first_delete_id) || (int)$first_delete_id < 1) {
-            throw new Exception('起始题号必须是正整数');
+    private static function deleteBankTail(int $start): array {
+        $gpu = $start < 0;
+        $max = UOJProblem::lastNumber($gpu);
+        if (abs($start) > $max + 1) {
+            throw new Exception('起始题号超出当前题库范围。');
         }
-
-        $current_max_id = self::getCurrentMaxProblemId();
-        $next_problem_id = (int)$first_delete_id;
-        if ($current_max_id === 0) {
-            DB::query("alter table problems auto_increment = {$next_problem_id}");
-            return [
-                'deleted_ids' => [],
-                'deleted_count' => 0,
-                'next_problem_id' => $next_problem_id,
-                'old_max_problem_id' => 0
-            ];
-        }
-        if ($next_problem_id > $current_max_id + 1) {
-            throw new Exception("当前最大题号是 {$current_max_id}，不能回滚到 {$next_problem_id}");
-        }
-
-        $deleted_ids = [];
-        for ($id = $next_problem_id; $id <= $current_max_id; $id++) {
-            $deleted_ids[] = (string)$id;
+        // Only these primary keys may be removed. The other bank can be interleaved.
+        $rows = DB::selectAll([
+            "select id, bank_no from problems",
+            "where", [['bank_no', $gpu ? '<=' : '>=', $start]],
+            $gpu ? "order by bank_no desc" : "order by bank_no asc"
+        ]);
+        $deleted_ids = array_column($rows, 'id');
+        $numbers = [];
+        foreach ($rows as $row) {
+            $numbers[$row['id']] = UOJProblem::formatNumber($row['bank_no']);
         }
 
         if ($deleted_ids) {
@@ -181,7 +145,7 @@ class UOJProblemBatchManager {
             ]);
             if ($contest_refs) {
                 $first_ref = $contest_refs[0];
-                throw new Exception("题目 #{$first_ref['problem_id']} 仍在比赛 #{$first_ref['contest_id']} 中，不能删除");
+                throw new Exception("题目 #{$numbers[$first_ref['problem_id']]} 仍在比赛 #{$first_ref['contest_id']} 中，不能删除");
             }
         }
 
@@ -323,13 +287,10 @@ class UOJProblemBatchManager {
             UOJLocalRun::exec(['rm', '-f', "/var/uoj_data/{$id}.zip"]);
         }
 
-        DB::query("alter table problems auto_increment = {$next_problem_id}");
-
         return [
-            'deleted_ids' => $deleted_ids,
+            'deleted_ids' => array_values($numbers),
             'deleted_count' => count($deleted_ids),
-            'next_problem_id' => $next_problem_id,
-            'old_max_problem_id' => $current_max_id
+            'next_problem_id' => UOJProblem::formatNumber(($gpu ? -1 : 1) * (UOJProblem::lastNumber($gpu) + 1))
         ];
     }
 
@@ -346,7 +307,7 @@ class UOJProblemBatchManager {
         try {
             $index = 1;
             foreach ($ids as $id) {
-                $problem = UOJProblem::query($id);
+                $problem = UOJProblem::query(UOJProblem::resolveNumber($id));
                 if (!$problem) {
                     throw new Exception("题目 #{$id} 不存在");
                 }
@@ -400,7 +361,8 @@ class UOJProblemBatchManager {
 
     public static function importFromArchive(string $zip_file_name, array $options = []): array {
         $options += [
-            'default_hidden' => true
+            'default_hidden' => true,
+            'gpu' => false
         ];
 
         $tmp_root = '/tmp/uoj_problem_import_' . uojRandString(20);
@@ -436,6 +398,7 @@ class UOJProblemBatchManager {
                     $report['success'][] = [
                         'path' => $package['name'],
                         'id' => $problem->info['id'],
+                        'number' => $problem->publicNumber(),
                         'title' => $problem->info['title']
                     ];
                 } catch (Exception $e) {
@@ -498,6 +461,9 @@ class UOJProblemBatchManager {
         $data_zip = self::prepareDataZip($problem_dir, $problem_cfg);
 
         try {
+            if ($options['gpu']) {
+                self::checkGpuPackage($data_zip);
+            }
             $problem = self::createProblem($title, $statement_md, $statement_html, $options);
 
             $err = $problem->uploadDataViaZipFile($data_zip);
@@ -559,25 +525,25 @@ class UOJProblemBatchManager {
     private static function createSingleProblemPackageArchive(UOJProblem $problem): string {
         $data_zip_path = $problem->getDataZipPath();
         if (!is_file($data_zip_path)) {
-            throw new Exception("题目 #{$problem->info['id']} 缺少主数据包");
+            throw new Exception("题目 #{$problem->publicNumber()} 缺少主数据包");
         }
 
         $content = $problem->queryContent();
         $zip_path = UOJContext::storagePath() . FS::randomAvailableTmpFileName() . '.zip';
         $zip = new ZipArchive();
         if ($zip->open($zip_path, ZipArchive::CREATE | ZipArchive::OVERWRITE) !== true) {
-            throw new Exception("创建题目 #{$problem->info['id']} 的导出包失败");
+            throw new Exception("创建题目 #{$problem->publicNumber()} 的导出包失败");
         }
 
         try {
             if (!$zip->addFromString('title.txt', self::decodeProblemTitle($problem->info['title']))) {
-                throw new Exception("写入题目 #{$problem->info['id']} 的 title.txt 失败");
+                throw new Exception("写入题目 #{$problem->publicNumber()} 的 title.txt 失败");
             }
             if (!$zip->addFromString('statement.md', $content['statement_md'])) {
-                throw new Exception("写入题目 #{$problem->info['id']} 的 statement.md 失败");
+                throw new Exception("写入题目 #{$problem->publicNumber()} 的 statement.md 失败");
             }
             if (!$zip->addFile($data_zip_path, 'data.zip')) {
-                throw new Exception("写入题目 #{$problem->info['id']} 的 data.zip 失败");
+                throw new Exception("写入题目 #{$problem->publicNumber()} 的 data.zip 失败");
             }
         } catch (Exception $e) {
             $zip->close();
@@ -591,7 +557,7 @@ class UOJProblemBatchManager {
             if (is_file($zip_path)) {
                 unlink($zip_path);
             }
-            throw new Exception("关闭题目 #{$problem->info['id']} 的导出包失败");
+            throw new Exception("关闭题目 #{$problem->publicNumber()} 的导出包失败");
         }
         return $zip_path;
     }
@@ -677,6 +643,45 @@ class UOJProblemBatchManager {
         return $tmp_zip;
     }
 
+    // Reject unsupported GPU modes before allocating a number or creating any SVN data.
+    private static function checkGpuPackage(string $path): void {
+        $zip = new ZipArchive();
+        if ($zip->open($path) !== true) {
+            throw new Exception('数据压缩包打开失败');
+        }
+        try {
+            $index = $zip->locateName('problem.conf', ZipArchive::FL_NODIR);
+            if ($index === false || $zip->statIndex($index)['size'] > 65536) {
+                throw new Exception('GPU 题包缺少 problem.conf 或文件过大。');
+            }
+            $name = $zip->getNameIndex($index);
+            $cfg = UOJProblemConf::getFromFile("zip://{$path}#{$name}");
+            if (!$cfg instanceof UOJProblemConf) {
+                throw new Exception('无法解析 GPU 题包的 problem.conf。');
+            }
+            if (($error = $cfg->gpuError()) !== null) {
+                throw new Exception($error);
+            }
+            $prefix = substr($name, 0, -strlen('problem.conf'));
+            foreach (['' => 'n_tests', 'ex_' => 'n_ex_tests'] as $pre => $key) {
+                $count = $cfg->getVal($key, $pre === '' ? '10' : '0');
+                if (!validateUInt($count) || $count > $zip->numFiles) {
+                    throw new Exception('GPU 题包测试点数量错误。');
+                }
+                for ($i = 1; $i <= $count; ++$i) {
+                    foreach (['input', 'output'] as $kind) {
+                        $entry = $prefix.$pre.$cfg->getVal($kind.'_pre', $kind).$i.'.'.$cfg->getVal($kind.'_suf', 'txt');
+                        if ($zip->locateName($entry) === false) {
+                            throw new Exception("GPU 题包缺少 {$entry}。");
+                        }
+                    }
+                }
+            }
+        } finally {
+            $zip->close();
+        }
+    }
+
     private static function assertZipContainsProblemConf(string $zip_path): void {
         $zip = new ZipArchive();
         if ($zip->open($zip_path) !== true) {
@@ -711,24 +716,7 @@ class UOJProblemBatchManager {
             'hackable' => '0'
         ];
 
-        DB::insert([
-            "insert into problems",
-            DB::bracketed_fields(array_keys($info)),
-            "values", DB::tuple(array_values($info))
-        ]);
-        $id = (string)DB::insert_id();
-        DB::insert([
-            "insert into problems_contents",
-            "(id, statement, statement_md)",
-            "values", DB::tuple([$id, $statement_html, $statement_md])
-        ]);
-        svnNewProblem($id);
-
-        $problem = UOJProblem::query($id);
-        if (!$problem) {
-            throw new Exception("新题 #{$id} 创建后读取失败");
-        }
-        return $problem;
+        return UOJProblem::createInBank($info, $options['gpu'], $statement_html, $statement_md);
     }
 
     private static function removeDir(string $path): void {

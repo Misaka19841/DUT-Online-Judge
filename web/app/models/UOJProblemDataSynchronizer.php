@@ -358,6 +358,13 @@ class UOJProblemDataSynchronizer {
 				throw new UOJProblemConfException("syntax error: duplicate keys");
 			}
 
+			if ($this->problem->usesGpu()) {
+				$error = (new UOJProblemConf($this->problem_conf))->gpuError();
+				if ($error !== null) {
+					throw new UOJProblemConfException($error);
+				}
+			}
+
 			$this->allow_files = array_flip(FS::scandir($this->svn_data_dir));
 
 			$zip_file = new ZipArchive();

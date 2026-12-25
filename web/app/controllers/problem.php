@@ -159,6 +159,7 @@ function setupCustomTest() {
 			if (!UOJCustomTestSubmission::cur()->userPermissionCodeCheck(Auth::user(), UOJProblem::cur()->getExtraConfig('view_details_type'))) {
 				$styler->fade_all_details = true;
 			}
+			echoJudgerInfo(UOJCustomTestSubmission::cur());
 			echoJudgmentDetails(UOJCustomTestSubmission::cur()->getResult('details'), $styler, 'custom_test_details');
 			$result = ob_get_contents();
 			ob_end_clean();
@@ -251,7 +252,7 @@ if (UOJProblem::cur()->userCanManage(Auth::user())) {
 	$tabs += [
 		'manage' => [
 			'name' => UOJLocale::get('problems::manage'),
-			'url' => "/problem/{$problem['id']}/manage/statement"
+			'url' => "/problem/".UOJProblem::cur()->publicNumber()."/manage/statement"
 		]
 	];
 }
@@ -285,7 +286,7 @@ requireLib('shjs');
     <a role="button" class="btn btn-primary" href="<?= UOJProblem::cur()->getAttachmentUri() ?>"><span class="glyphicon glyphicon-download-alt"></span> <?= UOJLocale::get('problems::download attachment') ?></a>
 	<?php if (UOJContest::cur()->userCanSeeProblemStatistics(Auth::user())): ?>
                 <a role="button" class="btn btn-primary" href="<?= UOJProblem::cur()->getUri('/statistics') ?>"><span class="glyphicon glyphicon-stats"></span> <?= UOJLocale::get('problems::statistics') ?></a>
-                <a role="button" class="btn btn-info" href="/blog/search?tag=sol=<?= $problem['id'] ?>"><span class="glyphicon glyphicon-flash"></span> <?= UOJLocale::get('problems::solution') ?></a>
+                <a role="button" class="btn btn-info" href="/blog/search?tag=sol=<?= UOJProblem::cur()->publicNumber() ?>"><span class="glyphicon glyphicon-flash"></span> <?= UOJLocale::get('problems::solution') ?></a>
 	<?php endif ?>
 </span>
 <?php if (UOJContest::cur()->progress() <= CONTEST_IN_PROGRESS): ?>
@@ -294,11 +295,11 @@ $('#contest-countdown').countdown(<?= UOJContest::info('end_time')->getTimestamp
 </script>
 <?php endif ?>
 <?php else: ?>
-<h1 class="page-header text-center">#<?= $problem['id']?>. <?= $problem['title'] ?></h1>
+<h1 class="page-header text-center"><?= UOJProblem::cur()->getTitle() ?></h1>
 <span class="pull-right">
     <a role="button" class="btn btn-primary" href="<?= UOJProblem::cur()->getAttachmentUri() ?>"><span class="glyphicon glyphicon-download-alt"></span> <?= UOJLocale::get('problems::download attachment') ?></a>
         <a role="button" class="btn btn-primary" href="<?= UOJProblem::cur()->getUri('/statistics') ?>"><span class="glyphicon glyphicon-stats"></span> <?= UOJLocale::get('problems::statistics') ?></a>
-        <a role="button" class="btn btn-info" href="/blog/search?tag=sol=<?= $problem['id'] ?>"><span class="glyphicon glyphicon-flash"></span> <?= UOJLocale::get('problems::solution') ?></a>
+        <a role="button" class="btn btn-info" href="/blog/search?tag=sol=<?= UOJProblem::cur()->publicNumber() ?>"><span class="glyphicon glyphicon-flash"></span> <?= UOJLocale::get('problems::solution') ?></a>
 </span>
 <?php endif ?>
 <div class="visible-xs-block visible-sm-block" style="margin: 70px"></div>

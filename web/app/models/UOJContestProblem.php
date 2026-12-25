@@ -72,7 +72,7 @@ class UOJContestProblem extends UOJProblem {
             }
             return "{$letter}. {$title}";
         } elseif ($cfg['with'] == 'id') {
-            return "#{$this->info['id']}. {$title}";
+            return "#{$this->publicNumber()}. {$title}";
         } else {
             return $title;
         }

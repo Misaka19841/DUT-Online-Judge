@@ -62,6 +62,29 @@ class UOJProblemConf {
 		return isset($this->conf[$key]) && $this->conf[$key] == 'on';
     }
 
+    public function gpuError(): ?string {
+        if ($this->getNonTraditionalJudgeType() !== 'traditional'
+            || (int)$this->getVal('n_subtasks', '0') !== 0 || isset($this->conf['point_score_1'])) {
+            return 'AI手撕题库仅支持各测试点等分的普通程序题。';
+        }
+        if (!in_array($this->getVal('use_builtin_checker', ''), ['ncmp', 'wcmp', 'rcmp4', 'rcmp6', 'rcmp9'], true)) {
+            return 'GPU 评测支持的比较器为 ncmp、wcmp、rcmp4、rcmp6 和 rcmp9。';
+        }
+        $count = $this->getVal('n_tests', '10');
+        if (!validateUInt($count) || $count < 1 || $count > 100) {
+            return 'GPU 正式测试点数量应在 1 到 100 之间。';
+        }
+        for ($i = 1; $i <= $count; ++$i) {
+            $seconds = $this->getVal(["time_limit_{$i}", 'time_limit'], '10');
+            $memory = $this->getVal(["memory_limit_{$i}", 'memory_limit'], '4096');
+            if (!is_numeric($seconds) || $seconds <= 0 || $seconds > 60
+                || !validateUInt($memory) || $memory < 32 || $memory > 8192) {
+                return 'GPU 单点时限需大于 0 且不超过 60 秒，内存限制为 32 到 8192 MiB。';
+            }
+        }
+        return null;
+    }
+
     /**
      * In what way this problem is non-traditional
      */

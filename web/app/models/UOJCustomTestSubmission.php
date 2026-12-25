@@ -47,6 +47,8 @@ class UOJCustomTestSubmission {
         if ($ret === false) {
             $archive->unlink();
             UOJLog::error('submission failed.');
+        } elseif (UOJProblem::cur()->usesGpu()) {
+            UOJGpuQueue::kick();
         }
     }
 }

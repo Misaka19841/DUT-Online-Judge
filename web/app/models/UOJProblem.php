@@ -10,6 +10,97 @@ class UOJProblem {
 
     protected ?UOJProblemCandidateDataManager $candidate_data_manager = null;
 
+    // The signed number is public within a bank. The positive primary key stays internal.
+    public static function parseNumber($number): ?int {
+        if (!is_string($number) || !preg_match('/\A([Gg]?)([1-9][0-9]{0,8})\z/', $number, $m)) {
+            return null;
+        }
+        return $m[1] === '' ? (int)$m[2] : -(int)$m[2];
+    }
+
+    public static function formatNumber(int $number): string {
+        return $number < 0 ? 'G'.(-$number) : (string)$number;
+    }
+
+    public function publicNumber(): string {
+        return self::formatNumber($this->info['bank_no']);
+    }
+
+    public static function resolveNumber($number): ?string {
+        $value = self::parseNumber($number);
+        if ($value === null) {
+            return null;
+        }
+        $id = DB::selectSingle([
+            "select id from problems", "where", ['bank_no' => $value]
+        ]);
+        return $id === false ? null : (string)$id;
+    }
+
+    public static function lastNumber(bool $gpu): int {
+        $number = DB::selectSingle($gpu
+            ? "select coalesce(-min(bank_no), 0) from problems where bank_no < 0"
+            : "select coalesce(max(bank_no), 0) from problems where bank_no > 0");
+        if ($number === false) {
+            throw new RuntimeException('读取题库编号失败，请检查题库迁移。');
+        }
+        return (int)$number;
+    }
+
+    public static function withNumberLock(callable $action) {
+        // Serialize allocation and tail rollback on the same DB connection.
+        if (!DB::selectSingle("select get_lock('doj_problem_number', 10)")) {
+            throw new RuntimeException('题号分配繁忙，请稍后再试。');
+        }
+        try {
+            return $action();
+        } finally {
+            DB::selectSingle("select release_lock('doj_problem_number')");
+        }
+    }
+
+    public static function createInBank(array $info, bool $gpu, string $statement = '', string $markdown = ''): self {
+        $id = self::withNumberLock(function() use ($info, $gpu, $statement, $markdown) {
+            $next = self::lastNumber($gpu) + 1;
+            if ($next > 999999999) {
+                throw new RuntimeException('题号超出范围。');
+            }
+            $info['bank_no'] = $gpu ? -$next : $next;
+            $info['assigned_to_judger'] = $gpu ? 'gpu' : 'any';
+            if (!DB::startTransaction()) {
+                throw new RuntimeException('创建题目事务启动失败。');
+            }
+            try {
+                if (!DB::insert([
+                    "insert into problems", DB::bracketed_fields(array_keys($info)),
+                    "values", DB::tuple(array_values($info))
+                ])) {
+                    throw new RuntimeException('创建题目失败。');
+                }
+                $info['id'] = (string)DB::insert_id();
+                if (!DB::insert([
+                    "insert into problems_contents", "(id, statement, statement_md)",
+                    "values", DB::tuple([$info['id'], $statement, $markdown])
+                ])) {
+                    throw new RuntimeException('保存题面失败。');
+                }
+                if (!DB::commit()) {
+                    throw new RuntimeException('创建题目事务提交失败。');
+                }
+            } catch (Throwable $e) {
+                DB::rollback();
+                throw $e;
+            }
+            return $info['id'];
+        });
+        svnNewProblem($id);
+        $problem = self::query($id);
+        if (!$problem) {
+            throw new RuntimeException('读取新题失败。');
+        }
+        return $problem;
+    }
+
     public static function query($id) {
         if (!isset($id) || !validateUInt($id)) {
             return null;
@@ -56,14 +147,14 @@ class UOJProblem {
             $title = trim($title);
         }
         if ($cfg['with'] == 'id') {
-            return "#{$this->info['id']}. {$title}";
+            return "#{$this->publicNumber()}. {$title}";
         } else {
             return $title;
         }
     }
 
     public function getUri($where = '') {
-	    return "/problem/{$this->info['id']}{$where}";
+	    return "/problem/{$this->publicNumber()}{$where}";
     }
 
     public function getLink(array $cfg = []) {
@@ -71,11 +162,11 @@ class UOJProblem {
     }
 
     public function getAttachmentUri() {
-        return '/download/problem/'.$this->info['id'].'/attachment.zip';
+        return '/download/problem/'.$this->publicNumber().'/attachment.zip';
     }
 
     public function getMainDataUri() {
-        return '/download/problem/'.$this->info['id'].'/main.zip';
+        return '/download/problem/'.$this->publicNumber().'/main.zip';
     }
 
     public function findInContests() {
@@ -109,7 +200,15 @@ class UOJProblem {
         return ClickZans::getBlock('P', $this->info['id'], $this->info['zan']);
     }
 
+    public function usesGpu(): bool {
+        return ($this->info['assigned_to_judger'] ?? '') === 'gpu';
+    }
+
     public function getSubmissionRequirement() {
+        if ($this->usesGpu()) {
+            return [['name' => 'answer', 'type' => 'source code', 'file_name' => 'answer.code',
+                'languages' => ['C++17', 'Python3']]];
+        }
         return json_decode($this->info['submission_requirement'], true);
     }
     public function getExtraConfig($key = null) {
@@ -127,7 +226,7 @@ class UOJProblem {
     }
     public function getCustomTestRequirement() {
         $extra_config = json_decode($this->info['extra_config'], true);
-        if (isset($extra_config['custom_test_requirement'])) {
+        if (!$this->usesGpu() && isset($extra_config['custom_test_requirement'])) {
             return $extra_config['custom_test_requirement'];
         } else {
             $answer = [
@@ -277,7 +376,7 @@ class UOJProblem {
     }
 
     public function getCandidateDataURI() {
-		return "/problem/{$this->info['id']}/data/candidate";
+		return $this->getUri('/data/candidate');
     }
 
     public function getDataFilePath($name = '') {

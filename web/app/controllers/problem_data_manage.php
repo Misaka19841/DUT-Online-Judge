@@ -41,20 +41,20 @@ if (isset($_POST['getsvn'])) {
 if (isset($_POST['problem_data_file_submit'])) {
 	if ($_FILES["problem_data_file"]["error"] > 0) {
 		$errmsg = "Error: ".$_FILES["problem_data_file"]["error"];
-		UOJResponse::message('<div>' . HTML::escape($errmsg) . '</div><a href="/problem/'.$problem['id'].'/manage/data">返回</a>');
+		UOJResponse::message('<div>' . HTML::escape($errmsg) . '</div><a href="'.UOJProblem::cur()->getUri('/manage/data').'">返回</a>');
 	}
 	else{
 		$zip_mime_types = array('application/zip', 'application/x-zip', 'application/x-zip-compressed');
 		if(in_array($_FILES["problem_data_file"]["type"], $zip_mime_types)){
 			$errmsg = UOJProblem::cur()->uploadDataViaZipFile($_FILES["problem_data_file"]["tmp_name"]);
 			if ($errmsg !== '') {
-				UOJResponse::message('<div>' . $errmsg . '</div><a href="/problem/'.$problem['id'].'/manage/data">返回</a>');
+				UOJResponse::message('<div>' . $errmsg . '</div><a href="'.UOJProblem::cur()->getUri('/manage/data').'">返回</a>');
 			}
 
 			echo "<script>alert('上传成功！')</script>";
 		}else{
 			$errmsg = "请上传zip格式！";
-			UOJResponse::message('<div>' . $errmsg . '</div><a href="/problem/'.$problem['id'].'/manage/data">返回</a>');
+			UOJResponse::message('<div>' . $errmsg . '</div><a href="'.UOJProblem::cur()->getUri('/manage/data').'">返回</a>');
 		}
 	}
 }
@@ -95,10 +95,10 @@ if (isSuperUser($myUser)) {
 }
 
 function echoDataConfigureButton() {
-	global $problem;
+	$url = UOJProblem::cur()->getUri('/manage/data/configure');
 	echo <<<EOD
 	<div class="top-buffer-md text-center">
-		<a class="btn btn-primary" href="/problem/{$problem['id']}/manage/data/configure">修改数据配置</a>
+		<a class="btn btn-primary" href="{$url}">修改数据配置</a>
 	</div>
 	EOD;
 }
@@ -270,13 +270,14 @@ if (isset($_GET['display_file'])) {
 }
 
 $hackable_form = new UOJForm('hackable');
+$hackable_form->no_submit = UOJProblem::cur()->usesGpu() && !$problem['hackable'];
 $hackable_form->handle = function() {
 	UOJProblem::cur()->info['hackable'] = !UOJProblem::cur()->info['hackable'];
 
 	set_time_limit(60 * 5);
 	$ret = UOJProblem::cur()->syncData(Auth::user());
 	if ($ret) {
-		UOJResponse::message('<div>' . $ret . '</div><a href="/problem/'.UOJProblem::info('id').'/manage/data">返回</a>');
+		UOJResponse::message('<div>' . $ret . '</div><a href="'.UOJProblem::cur()->getUri('/manage/data').'">返回</a>');
 	}
 	
 	DB::update([
@@ -294,7 +295,7 @@ $data_form->handle = function() {
 	set_time_limit(60 * 5);
 	$ret = UOJProblem::cur()->syncData(Auth::user());
 	if ($ret) {
-		UOJResponse::message('<div>' . $ret . '</div><a href="/problem/'.UOJProblem::info('id').'/manage/data">返回</a>');
+		UOJResponse::message('<div>' . $ret . '</div><a href="'.UOJProblem::cur()->getUri('/manage/data').'">返回</a>');
 	}
 };
 $data_form->submit_button_config['class_str'] = 'btn btn-primary btn-block';
@@ -326,7 +327,7 @@ $rejudge_form->handle = function() {
 			break;
 	}
 };
-$rejudge_form->succ_href = "/submissions?problem_id={$problem['id']}";
+$rejudge_form->succ_href = "/submissions?problem_id=".UOJProblem::cur()->publicNumber();
 $rejudge_form->submit_button_config['class_str'] = 'btn btn-danger btn-block top-buffer-sm';
 $rejudge_form->submit_button_config['text'] = '重测';
 $rejudge_form->submit_button_config['smart_confirm'] = '';
@@ -433,7 +434,7 @@ if ($problem['hackable']) {
 			])
 		]);
 	};
-	$test_std_form->succ_href = "/submissions?problem_id={$problem['id']}";
+	$test_std_form->succ_href = "/submissions?problem_id=".UOJProblem::cur()->publicNumber();
 	$test_std_form->submit_button_config['class_str'] = 'btn btn-danger btn-block';
 	$test_std_form->submit_button_config['text'] = '检验数据正确性';
 	$test_std_form->runAtServer();
@@ -470,7 +471,7 @@ requireLib('dialog');
 
 					var fileName = $(this).text();
 					curFileName = fileName;
-					$.get('/problem/<?= $problem['id'] ?>/manage/data', {
+					$.get('<?= UOJProblem::cur()->getUri('/manage/data') ?>', {
 							display_file: '',
 							file_name: fileName
 						},
@@ -517,7 +518,7 @@ requireLib('dialog');
 			</div>
 		</div>
 		<div class="top-buffer-md">
-			<a class="btn btn-danger btn-block" href="/problem/<?= $problem['id'] ?>/manage/data/reset">重置题目数据</a>
+			<a class="btn btn-danger btn-block" href="<?= UOJProblem::cur()->getUri('/manage/data') ?>/reset">重置题目数据</a>
 		</div>
 	</div>
 	

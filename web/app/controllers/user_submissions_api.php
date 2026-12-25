@@ -59,6 +59,7 @@ foreach ($rows as $row) {
 }
 
 $problem_map = [];
+$problem_numbers = [];
 $problem_tags_map = [];
 
 if ($problem_ids) {
@@ -68,6 +69,7 @@ if ($problem_ids) {
         "select",
         DB::fields([
             'problems.id',
+            'problems.bank_no',
             'problems.title'
         ]),
         "from problems",
@@ -78,6 +80,7 @@ if ($problem_ids) {
     ]);
     foreach ($problems as $problem) {
         $problem_map[(int)$problem['id']] = $problem['title'];
+        $problem_numbers[(int)$problem['id']] = UOJProblem::formatNumber($problem['bank_no']);
     }
 
     $problem_tags = DB::selectAll([
@@ -113,6 +116,7 @@ foreach ($rows as $row) {
         'uri' => '/submission/' . $row['id'],
         'submitter' => $row['submitter'],
         'problem_id' => $problem_id,
+        'problem_number' => $problem_numbers[$problem_id] ?? null,
         'problem_title' => $problem_id !== null && isset($problem_map[$problem_id]) ? $problem_map[$problem_id] : null,
         'problem_tags' => $problem_id !== null && isset($problem_tags_map[$problem_id]) ? $problem_tags_map[$problem_id] : [],
         'contest_id' => isset($row['contest_id']) ? (int)$row['contest_id'] : null,

@@ -2,12 +2,12 @@
         contest_security_mode_block_if_needed('hack', Auth::user());
 	$conds = array();
 
-	$q_problem_id = isset($_GET['problem_id']) && validateUInt($_GET['problem_id']) ? $_GET['problem_id'] : null;
+	$q_problem_id = UOJRequest::get('problem_id', fn($n) => UOJProblem::parseNumber($n) !== null);
 	$q_submission_id = isset($_GET['submission_id']) && validateUInt($_GET['submission_id']) ? $_GET['submission_id'] : null;
 	$q_hacker = isset($_GET['hacker']) && validateUsername($_GET['hacker']) ? $_GET['hacker'] : null;
 	$q_owner = isset($_GET['owner']) && validateUsername($_GET['owner']) ? $_GET['owner'] : null;
 	if($q_problem_id != null) {
-		$conds[] = "problem_id = $q_problem_id";
+		$conds[] = "problem_id = ".(int)UOJProblem::resolveNumber($q_problem_id);
 	}
 	if($q_submission_id != null) {
 		$conds[] = "submission_id = $q_submission_id";
@@ -57,7 +57,7 @@
 		</div>
 		<div id="form-group-problem_id" class="form-group">
 			<label for="input-problem_id" class="control-label"><?= UOJLocale::get('problems::problem id') ?>:</label>
-			<input type="text" class="form-control input-sm" name="problem_id" id="input-problem_id" value="<?= $q_problem_id ?>" maxlength="4" style="width:4em" />
+			<input type="text" class="form-control input-sm" name="problem_id" id="input-problem_id" value="<?= $q_problem_id ?>" maxlength="10" style="width:7em" />
 		</div>
 		<div id="form-group-hacker" class="form-group">
 			<label for="input-hacker" class="control-label"><?= UOJLocale::get('problems::hacker') ?>:</label>

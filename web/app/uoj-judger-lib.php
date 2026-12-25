@@ -15,6 +15,53 @@ function authenticateJudger() {
 	return $judger != null;
 }
 
+// Only presentation fields may be rendered. Never expose the node ID, IP or authentication record.
+function cpuJudgerInfoHTML(?string $name): string {
+    if ($name === null || $name === '') {
+        return '暂无评测机信息';
+    }
+    $row = DB::selectFirst([
+        "select display_name, description from judger_info",
+        "where", ["judger_name" => $name]
+    ]);
+    if (!$row) {
+        return '暂无评测机信息';
+    }
+    $title = HTML::escape($row['display_name']);
+    $description = trim($row['description'] ?? '');
+    $description = preg_replace('~<br\s*/?>~i', "\n", $description);
+    return '<strong>'.$title.'</strong>'.($description === '' ? '' : ' · '.nl2br(HTML::escape($description)));
+}
+
+// The page checks access to the submission itself. Hardware is independent of score and source visibility.
+function echoJudgerInfo($submission, string $title = '测评机信息'): void {
+    HTML::echoPanel('panel-info', $title, function() use ($submission) {
+        if ($submission->isWaiting()) {
+            echo '等待分配评测机';
+            return;
+        }
+        $result = $submission->getResult();
+        $final = $result['final_result'] ?? null;
+        $judger = $submission->info['judger'] ?? null;
+        if ($judger === 'gpu' || ($submission->problem && $submission->problem->usesGpu())) {
+            if (!$submission->hasJudged()) {
+                echo 'GPU 评测服务（等待评测结果）';
+                return;
+            }
+            $first = HTML::escape(UOJGpuClient::deviceLabel($result));
+            $last = is_array($final) ? HTML::escape(UOJGpuClient::deviceLabel($final)) : null;
+        } else {
+            $first = cpuJudgerInfoHTML($result['cpu_judger'] ?? $judger);
+            $last = isset($final['cpu_judger']) ? cpuJudgerInfoHTML($final['cpu_judger']) : null;
+        }
+        if ($last !== null && $last !== $first) {
+            echo '<div>初测 · ', $first, '</div><div>终测 · ', $last, '</div>';
+        } else {
+            echo $first;
+        }
+    });
+}
+
 function judgerCodeStr($code) {
 	switch ($code) {
 		case 0:

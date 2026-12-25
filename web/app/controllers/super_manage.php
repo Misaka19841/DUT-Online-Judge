@@ -313,7 +313,7 @@ $banlist_print_row = function($row) {
 	$hislink = getUserLink($row['username']);
 	echo <<<EOD
 	<tr>
-		<td>${hislink}</td>
+		<td>{$hislink}</td>
 	</tr>
 	EOD;
 };
@@ -361,6 +361,43 @@ $submission_frequency_form->handle = function (&$vdata) {
 };
 $submission_frequency_form->runAtServer();
 
+$gpu_servers_form = new UOJForm('gpu_servers');
+$gpu_servers_form->input_config = ['class' => 'col-sm-9'];
+$gpu_servers_form->addInput('gpu_servers', ['type' => 'text', 'placeholder' => 'https://gpu1.example.edu;https://gpu2.example.edu'],
+    'GPU 评测机地址', UOJContext::getMeta('gpu_servers') ?? '',
+    function ($value, &$vdata) {
+        try {
+            $vdata['gpu_servers'] = implode(';', UOJGpuClient::servers($value));
+        } catch (InvalidArgumentException $e) {
+            return $e->getMessage();
+        }
+    }, null);
+$gpu_servers_form->addInput('gpu_server_token', ['type' => 'password', 'autocomplete' => 'new-password',
+    'placeholder' => UOJContext::getMeta('gpu_server_token') ? '已设置，留空保持不变' : '粘贴评测端生成的令牌'],
+    '共享令牌', '', function ($token, &$vdata) {
+        if (!is_string($token) || ($token !== '' && !UOJGpuClient::validToken($token))) {
+            return '令牌需为 32 至 128 位字母、数字、下划线或短横线。';
+        }
+        $vdata['gpu_server_token'] = $token;
+    }, null);
+$gpu_servers_form->handle = function (&$vdata) {
+    if ($vdata['gpu_servers'] !== '' && !$vdata['gpu_server_token'] && !UOJContext::getMeta('gpu_server_token')) {
+        UOJResponse::message('首次添加 GPU 评测机时请填写共享令牌。');
+    }
+    DB::startTransaction();
+    try {
+        if (($vdata['gpu_server_token'] !== '' && !UOJContext::setMeta('gpu_server_token', $vdata['gpu_server_token']))
+            || !UOJContext::setMeta('gpu_servers', $vdata['gpu_servers'])) {
+            throw new RuntimeException();
+        }
+        DB::commit();
+    } catch (Throwable $e) {
+        DB::rollback();
+        UOJResponse::message('GPU 评测机配置保存失败，请检查 meta 表。');
+    }
+};
+$gpu_servers_form->runAtServer();
+
 function super_manage_render_batch_report(string $title, array $success, array $failed): string {
         $html = '<h3>'.HTML::escape($title).'</h3>';
         if ($success) {
@@ -403,11 +440,15 @@ if (isset($_POST['problem_import_submit'])) {
         }
 
         try {
-                $report = UOJProblemBatchManager::importFromArchive($tmp_name);
+                $bank = UOJRequest::post('problem_bank');
+                if (!in_array($bank, ['regular', 'ai'], true)) {
+                        throw new Exception('请选择导入的目标题库。');
+                }
+                $report = UOJProblemBatchManager::importFromArchive($tmp_name, ['gpu' => $bank === 'ai']);
                 $success = [];
                 foreach ($report['success'] as $row) {
                         $success[] = '源包 '.HTML::escape($row['path']).' 导入为 '
-                                .HTML::link("/problem/{$row['id']}", '#'.$row['id'].' '.$row['title']);
+                                .HTML::link("/problem/{$row['number']}", '#'.$row['number'].' '.$row['title']);
                 }
                 $failed = [];
                 foreach ($report['failed'] as $row) {
@@ -451,14 +492,14 @@ $problem_batch_tag_form->handle = function() {
         $success = [];
         $failed = [];
         foreach ($ids as $id) {
-                $problem = UOJProblem::query($id);
+                $problem = UOJProblem::query(UOJProblem::resolveNumber($id));
                 if (!$problem) {
                         $failed[] = '题目 #'.$id.' 不存在';
                         continue;
                 }
                 try {
                         $new_tags = UOJProblemBatchManager::updateProblemTags($problem, $tags, $mode);
-                        $success[] = HTML::link($problem->getUri(), '#'.$id).'：'
+                        $success[] = HTML::link($problem->getUri(), '#'.$problem->publicNumber()).'：'
                                 .HTML::escape($new_tags ? implode(', ', $new_tags) : '(无标签)');
                 } catch (Exception $e) {
                         $failed[] = '题目 #'.$id.'：'.HTML::escape($e->getMessage());
@@ -482,7 +523,7 @@ $problem_batch_visibility_form->handle = function() {
         $success = [];
         $failed = [];
         foreach ($ids as $id) {
-                $problem = UOJProblem::query($id);
+                $problem = UOJProblem::query(UOJProblem::resolveNumber($id));
                 if (!$problem) {
                         $failed[] = '题目 #'.$id.' 不存在';
                         continue;
@@ -502,10 +543,10 @@ $problem_batch_visibility_form->runAtServer();
 $can_use_problem_tail_delete = Auth::id() === 'admin';
 $problem_tail_delete_form = new UOJForm('problem_tail_delete');
 $problem_tail_delete_form->addInput('first_delete_problem_id', 'text', '下一道题号 x', '', function($x, &$vdata) {
-        if (!validateUInt($x) || (int)$x < 1) {
-                return 'x 必须是正整数';
+        if (UOJProblem::parseNumber($x) === null) {
+                return '请填写起始题号，例如 123 或 G5。';
         }
-        $vdata['first_delete_problem_id'] = (int)$x;
+        $vdata['first_delete_problem_id'] = $x;
         return '';
 }, null);
 $problem_tail_delete_form->submit_button_config['text'] = '删除尾部题目并回滚题号';
@@ -525,7 +566,7 @@ $problem_tail_delete_form->handle = function(&$vdata) {
         } else {
                 $success[] = '没有题目需要删除';
         }
-        $success[] = "下次新建题目的题号将从 #{$res['next_problem_id']} 开始";
+        $success[] = "该题库下次新建题目的题号将从 #{$res['next_problem_id']} 开始";
         UOJResponse::message(super_manage_render_batch_report('尾部题目回滚完成', $success, []));
 };
 $problem_tail_delete_form->runAtServer();
@@ -627,7 +668,6 @@ $safemode_codes = contest_security_mode_get_codes(true);
 $safemode_code_lines = implode("\n", array_map(function($row) {
         return contest_security_mode_display_login_code($row['code']);
 }, $safemode_codes));
-$current_max_problem_id = UOJProblemBatchManager::getCurrentMaxProblemId();
 $db_cli_path = UOJContext::documentRoot() . '/app/db_cli.php';
 
 $cur_tab = isset($_GET['tab']) ? $_GET['tab'] : 'users';
@@ -849,7 +889,7 @@ php <?= HTML::escape($db_cli_path) ?> restore card_game_new /path/to/card-game-b
                                 <div class="panel-heading">题目导出</div>
                                 <div class="panel-body">
                                         <p>导出结果为一个批量压缩包，里面每个文件都是一个单题包；单题包内部固定为 <code>title.txt</code>、<code>statement.md</code>、<code>data.zip</code>。</p>
-                                        <p>题目包本身不携带 OJ 内部题号或比赛号语义，回灌导入时只会按站上的自增题号顺序新建题目。</p>
+                                        <p>题包不指定站内题号或比赛。导入时由目标题库独立编号。题号列表支持 <code>1,3-5,G1,G3-G5</code>，批量标签和显隐操作也使用此格式。</p>
                                         <?php $problem_batch_export_form->printHTML(); ?>
                                 </div>
                         </div>
@@ -863,6 +903,17 @@ php <?= HTML::escape($db_cli_path) ?> restore card_game_new /path/to/card-game-b
                                         <form method="post" enctype="multipart/form-data" class="form-horizontal">
                                                 <input type="hidden" name="_token" value="<?= crsf_token() ?>">
                                                 <input type="hidden" name="problem_import_submit" value="1">
+                                                <div class="form-group">
+                                                        <label for="input-problem-bank" class="col-sm-2 control-label">目标题库</label>
+                                                        <div class="col-sm-6">
+                                                                <select class="form-control" id="input-problem-bank" name="problem_bank" required>
+                                                                        <option value="">请选择题库</option>
+                                                                        <option value="regular">普通题库（CPU）</option>
+                                                                        <option value="ai">AI手撕题库（GPU）</option>
+                                                                </select>
+                                                                <p class="help-block">同一批题目导入同一个题库，创建后不能转库。AI手撕题库使用独立的 G 题号。</p>
+                                                        </div>
+                                                </div>
                                                 <div class="form-group">
                                                         <label for="input-problem-import-file" class="col-sm-2 control-label">题包压缩文件</label>
                                                         <div class="col-sm-6">
@@ -898,8 +949,8 @@ php <?= HTML::escape($db_cli_path) ?> restore card_game_new /path/to/card-game-b
                         <div class="panel panel-default">
                                 <div class="panel-heading">删除尾部题目并回滚题号</div>
                                 <div class="panel-body">
-                                        <p>当前最大题号：<code><?= $current_max_problem_id ?></code>。</p>
-                                        <p>输入 <code>x</code> 后，将删除所有题号 <code>&gt;= x</code> 的题目，并把 <code>problems</code> 的自增值重置为 <code>x</code>，使得下次新建题目就是 <code>#x</code>。</p>
+                                        <p>普通题库已分配至 <?= UOJProblem::lastNumber(false) ?>，AI手撕题库已分配 <?= UOJProblem::lastNumber(true) ?> 个题号。</p>
+                                        <p>输入 <code>123</code> 删除普通题库从 #123 开始的全部题目。输入 <code>G5</code> 删除 AI手撕题库从 #G5 开始的全部题目。仅回滚所选题库的题号，另一题库保持不变。</p>
                                         <p>此操作只适合回滚最近批量导入出来的尾部题目；若目标题目仍在比赛中，系统会直接拒绝删除。</p>
                                         <?php $problem_tail_delete_form->printHTML(); ?>
                                 </div>
@@ -938,7 +989,7 @@ php <?= HTML::escape($db_cli_path) ?> restore card_game_new /path/to/card-game-b
 				echo '<dt>id</dt>';
 				echo '<dd>', "#{$usubm->info['id']}", '</dd>';
 				echo '<dt>problem_id</dt>';
-				echo '<dd>', "#{$usubm->info['problem_id']}", '</dd>';
+				echo '<dd>', $usubm->problem ? '#'.$usubm->problem->publicNumber() : '—', '</dd>';
 				echo '<dt>submit time</dt>';
 				echo '<dd>', $usubm->info['submit_time'], '</dd>';
 				echo '<dt>submitter</dt>';
@@ -946,6 +997,7 @@ php <?= HTML::escape($db_cli_path) ?> restore card_game_new /path/to/card-game-b
 				echo '<dt>judge_time</dt>';
 				echo '<dd>', $usubm->info['judge_time'], '</dd>';
                 echo '</dl>';
+                echoJudgerInfo($usubm);
                 $usubm->echoContent();
 				echoCustomTestSubmissionDetails($usubm->getResult('details'), "submission-{$usubm->info['id']}-details");
 			}
@@ -965,7 +1017,7 @@ php <?= HTML::escape($db_cli_path) ?> restore card_game_new /path/to/card-game-b
 
 				$problem = new UOJProblem($info);
 				echo '<tr>';
-				echo '<td>', "#{$problem->info['id']}", '</td>';
+				echo '<td>', '#'.$problem->publicNumber(), '</td>';
 				echo '<td>', $problem->getLink(), '</td>';
 				echo '<td>', $non_trad_type_map[$problem->info['id']], '</td>';
 				echo '</tr>';
@@ -1057,6 +1109,11 @@ php <?= HTML::escape($db_cli_path) ?> restore card_game_new /path/to/card-game-b
 
     <h4>提交频次限制</h4>
     <?php $submission_frequency_form->printHTML() ?>
+
+    <h4>GPU 评测</h4>
+    <p class="text-muted">评测机地址用分号分隔。穿透时使用 HTTPS。回环地址和内网 IPv4 可使用 HTTP，令牌和题包会明文传输，仅限可信网络。
+        各评测机共用令牌。留空地址或全部不可用时，GPU 提交将返回 Judgment Failed 并注明原因，普通题不受影响。</p>
+    <?php $gpu_servers_form->printHTML() ?>
     
     <h4>比赛隔离模式</h4>
     <?php if ($safemode_notice !== null): ?>

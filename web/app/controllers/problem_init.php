@@ -3,13 +3,15 @@
 requirePHPLib('judger');
 requirePHPLib('svn');
 
-UOJProblem::init(UOJRequest::get('id'));
+if (UOJContext::requestPath() !== '/problem/new') {
+    UOJProblem::init(UOJRequest::get('id')) || UOJResponse::page404();
+}
 
 if (UOJProblem::cur()) {
     UOJProblem::cur()->userCanManage(Auth::user()) || UOJResponse::page403();
 
     $page_title = HTML::stripTags(UOJProblem::info('title')) . ' - 重置数据';
-    $page_h1 = '#'.UOJProblem::info('id').' : '.UOJProblem::info('title').' 重置数据';
+    $page_h1 = '#'.UOJProblem::cur()->publicNumber().' : '.UOJProblem::info('title').' 重置数据';
 } else {
     // only super user can add new problems
     isSuperUser(Auth::user()) || UOJResponse::page404();
@@ -27,18 +29,32 @@ $init_problem_form->addInput(
     'validateNothing', null
 );
 
-$init_problem_form->addSelect('type', [
+if (!UOJProblem::cur()) {
+    $init_problem_form->addSelect('bank', [
+        'regular' => '普通题库（CPU）',
+        'ai' => 'AI手撕题库（GPU）'
+    ], '所属题库（创建后固定）', UOJRequest::get('bank') === 'ai' ? 'ai' : 'regular');
+}
+$types = [
     'normal' => '普通型',
     'submit-answer' => '提交答案型',
     'interaction' => '简单通信型',
     'custom-judger' => '自定义测评型',
     'quiz' => '在线测验型'
-], '题目基本类型', 'normal');
+];
+if (UOJProblem::cur() && UOJProblem::cur()->usesGpu()) {
+    $types = ['normal' => '普通型'];
+}
+$init_problem_form->addSelect('type', $types, '题目基本类型', 'normal');
 
 $init_problem_form->handle = function() {
     $type = UOJRequest::post('type');
     $title = UOJRequest::post('title');
 
+    $gpu = UOJProblem::cur() ? UOJProblem::cur()->usesGpu() : UOJRequest::post('bank') === 'ai';
+    if ($gpu && $type !== 'normal') {
+        UOJResponse::message('AI手撕题库仅支持普通型程序题。');
+    }
     $extra_config = [];
     if (!in_array($type, ['normal', 'interaction'])) {
         $extra_config['custom_test_requirement'] = false;
@@ -55,21 +71,7 @@ $init_problem_form->handle = function() {
             'extra_config' => json_encode($extra_config),
             'hackable' => '0'
         ];
-        DB::insert([
-            "insert into problems",
-            DB::bracketed_fields(array_keys($info)),
-            "values", DB::tuple(array_values($info))
-        ]);
-        $id = DB::insert_id();
-        $info['id'] = "$id";
-        DB::insert([
-            "insert into problems_contents",
-            "(id, statement, statement_md)",
-            "values", DB::tuple([$id, "", ""])
-        ]);
-        svnNewProblem($id);
-
-        $problem = new UOJProblem($info);
+        $problem = UOJProblem::createInBank($info, $gpu);
     } else {
         $id = UOJProblem::info('id');
 
@@ -135,6 +137,10 @@ $init_problem_form->handle = function() {
         $data['output1.txt'] = '';
     }
 
+    if ($gpu) {
+        $data['problem.conf']['time_limit'] = 15;
+        $data['problem.conf']['memory_limit'] = 4096;
+    }
     $err = $problem->updateCandidateDataFromArray($data);
     if ($err) {
         UOJResponse::message($err);
@@ -151,5 +157,16 @@ $init_problem_form->runAtServer();
 <h1 class="page-header text-center"><?= $page_h1 ?></h1>
 
 <?php $init_problem_form->printHTML() ?>
+<?php if (!UOJProblem::cur()): ?>
+<script>
+$(function () {
+    $('#input-bank').on('change', function () {
+        var gpu = this.value === 'ai';
+        if (gpu) $('#input-type').val('normal');
+        $('#input-type option').not('[value="normal"]').prop('disabled', gpu);
+    }).trigger('change');
+});
+</script>
+<?php endif ?>
 
 <?php echoUOJPageFooter() ?>

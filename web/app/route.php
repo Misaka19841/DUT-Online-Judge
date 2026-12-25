@@ -2,6 +2,7 @@
 
 Route::pattern('username', '[a-zA-Z0-9_]{1,20}');
 Route::pattern('id', '[1-9][0-9]{0,9}');
+Route::pattern('problem_no', '[Gg]?[1-9][0-9]{0,8}');
 Route::pattern('contest_id', '[1-9][0-9]{0,9}');
 Route::pattern('tab', '\S{1,20}');
 Route::pattern('rand_str_id', '[0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ]{20}');
@@ -23,21 +24,29 @@ Route::group([
 		Route::any('/market/admin', '/market_admin.php');
 		
 		Route::any('/problems', '/problem_set.php');
-		Route::any('/problems/template', '/problem_set.php?tab=template');
-		Route::any('/problem/{id}', '/problem.php');
+		Route::any('/problems/ai', '/problem_set.php?tab=ai');
 		Route::any('/problem/new', '/problem_init.php');
-		Route::any('/problem/{id}/statement.md', '/download.php?type=problem-md');
-		Route::any('/problem/{id}/statistics', '/problem_statistics.php');
-		Route::any('/problem/{id}/manage/statement', '/problem_statement_manage.php');
-		Route::any('/problem/{id}/manage/managers', '/problem_managers_manage.php');
-		Route::any('/problem/{id}/manage/oss', '/problem_oss_manage.php');
-		Route::any('/problem/{id}/manage/data', '/problem_data_manage.php');
-		Route::any('/problem/{id}/manage/data/reset', '/problem_init.php');
-		Route::any('/problem/{id}/manage/data/configure', '/problem_configure.php');
-		Route::any('/problem/{id}/data/candidate', '/problem_data_candidate.php');
-		Route::any('/problem/{id}/data/{problem_data_branch}/{path}', '/problem_data_files.php');
-		Route::any('/download/problem/{id}/main.zip', '/download.php?type=problem-main-data');
-		Route::any('/download/problem/{id}/attachment.zip', '/download.php?type=problem');
+		Route::group(['onload' => function() {
+			// Keep controller, SVN and judger IDs numeric. Only the public problem URLs use bank numbers.
+			$_GET['id'] = UOJProblem::resolveNumber($_GET['problem_no']);
+			if ($_GET['id'] === null) {
+				UOJResponse::page404();
+			}
+		}], function() {
+			Route::any('/problem/{problem_no}', '/problem.php');
+			Route::any('/problem/{problem_no}/statement.md', '/download.php?type=problem-md');
+			Route::any('/problem/{problem_no}/statistics', '/problem_statistics.php');
+			Route::any('/problem/{problem_no}/manage/statement', '/problem_statement_manage.php');
+			Route::any('/problem/{problem_no}/manage/managers', '/problem_managers_manage.php');
+			Route::any('/problem/{problem_no}/manage/oss', '/problem_oss_manage.php');
+			Route::any('/problem/{problem_no}/manage/data', '/problem_data_manage.php');
+			Route::any('/problem/{problem_no}/manage/data/reset', '/problem_init.php');
+			Route::any('/problem/{problem_no}/manage/data/configure', '/problem_configure.php');
+			Route::any('/problem/{problem_no}/data/candidate', '/problem_data_candidate.php');
+			Route::any('/problem/{problem_no}/data/{problem_data_branch}/{path}', '/problem_data_files.php');
+			Route::any('/download/problem/{problem_no}/main.zip', '/download.php?type=problem-main-data');
+			Route::any('/download/problem/{problem_no}/attachment.zip', '/download.php?type=problem');
+		});
 		Route::any('/contest/{id}/all_team_info', '/all_team_info.php');
                 Route::any('/contest/{id}/all_submission_info', '/all_submission_info.php');
                 Route::any('/contest/{id}/scrollboard', '/scrollboard.php');

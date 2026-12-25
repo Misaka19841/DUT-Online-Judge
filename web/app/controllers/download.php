@@ -15,7 +15,7 @@ switch (UOJRequest::get('type')) {
 			UOJProblem::cur()->userCanDownloadAttachments(Auth::user()) || UOJResponse::page404();
 		}
 		$file_name = UOJProblem::cur()->getDataFolderPath().'/download.zip';
-		$download_name = 'problem-'.UOJProblem::info('id').'-attachment.zip';
+		$download_name = 'problem-'.UOJProblem::cur()->publicNumber().'-attachment.zip';
 		break;
 	case 'problem-main-data':
 		UOJProblem::init(UOJRequest::get('id')) || UOJResponse::page404();
@@ -23,7 +23,7 @@ switch (UOJRequest::get('type')) {
 			UOJProblem::cur()->userCanManage(Auth::user()) || UOJResponse::page404();
 		}
 		$file_name = UOJProblem::cur()->getDataZipPath();
-		$download_name = 'problem-'.UOJProblem::info('id').'-main.zip';
+		$download_name = 'problem-'.UOJProblem::cur()->publicNumber().'-main.zip';
 		break;
 	case 'submission':		
 		if (!$auth) {

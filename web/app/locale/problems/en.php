@@ -2,7 +2,7 @@
 return [
 	'problem' => 'Problem',
 	'all problems' => 'All Problems',
-	'template problems' => 'Template Problems',
+	'ai problems' => 'AI Coding Problems',
 	'add new' => 'Add a new problem',
 	'problem title, ID or tag' => 'Problem Title / ID / Tag',
 	'title' => 'Title',

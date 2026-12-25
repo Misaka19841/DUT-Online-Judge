@@ -168,27 +168,28 @@
 	$problems_form = new UOJAddDelCmdForm(
 		'problems',
 		function($cmd, &$vdata) {
-			if (!preg_match('/^(\d+)\s*(\[\S+\])?$/', $cmd, $matches)) {
+			if (!preg_match('/^([Gg]?[1-9][0-9]{0,8})\s*(\[\S+\])?$/', $cmd, $matches)) {
 				return "无效题号";
 			}
 			$problem_id = $matches[1];
-			$problem = UOJProblem::query($problem_id);
+			$problem = UOJProblem::query(UOJProblem::resolveNumber($problem_id));
 			if (!$problem) {
 				return "不存在题号为{$problem_id}的题";
 			}
 			if (!$problem->userCanManage(Auth::user())) {
 				return "无权添加题号为{$problem_id}的题";
 			}
+			$vdata['problem_ids'][$problem_id] = $problem->info['id'];
 			return '';
 		},
 		function($type, $cmd, &$vdata) {
 			global $contest;
 			
-			if (!preg_match('/^(\d+)\s*(\[\S+\])?$/', $cmd, $matches)) {
+			if (!preg_match('/^([Gg]?[1-9][0-9]{0,8})\s*(\[\S+\])?$/', $cmd, $matches)) {
 				return "无效题号";
 			}
 			
-			$problem_id = $matches[1];
+			$problem_id = $vdata['problem_ids'][$matches[1]];
 			
 			if ($type == '+') {
 				DB::insert([
@@ -488,7 +489,7 @@ $res = DB::selectAll([
 			</tbody>
 		</table>
 		<ul>
-			<li><strong>命令基本格式：</strong>命令一行一个，+233表示把题号为233的试题加入比赛，-233表示把题号为233的试题从比赛中移除。</li>
+			<li><strong>命令基本格式：</strong>命令一行一个，+233表示把题号为233的试题加入比赛，-233表示把题号为233的试题从比赛中移除。AI手撕题库可使用 <code>+G1</code> 或 <code>-G1</code>。</li>
 			<li><strong>设置测评类型：</strong> UOJ 的比赛题目有如下四种测评类型。可以通过 +233[no-details] 这样的语法来手动设置测评类型。不加括号直接通过 +233 添加题目时，测评类型为 default。
 				<ul>
 					<li>sample：根据题目配置进行简单样例测评或预测评，显示每个测试点分数和详情；</li>

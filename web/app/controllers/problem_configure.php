@@ -13,7 +13,7 @@ $problem_configure->runAtServer();
 
 ?>
 <?php echoUOJPageHeader(HTML::stripTags($problem['title']) . ' - 数据配置 - 题目管理') ?>
-<h1 class="page-header text-center">#<?=$problem['id']?> : <?=$problem['title']?> 数据配置</h1>
+<h1 class="page-header text-center">#<?= UOJProblem::cur()->publicNumber() ?> : <?=$problem['title']?> 数据配置</h1>
 
 <?php $problem_configure->printHTML() ?>
 

@@ -9,7 +9,9 @@ class UOJNormalSubmissionForm extends UOJForm {
 
         foreach ($requirement as $req) {
             if ($req['type'] == "source code") {
-                $languages = UOJLang::getAvailableLanguages(isset($req['languages']) ? $req['languages'] : null);
+                $languages = UOJProblem::cur() && UOJProblem::cur()->usesGpu()
+                    ? ['C++17' => 'CUDA C++ 17', 'Python3' => 'Python 3 (PyTorch / NumPy)']
+                    : UOJLang::getAvailableLanguages($req['languages'] ?? null);
                 $this->addSourceCodeInput(
                     "{$form_name}_{$req['name']}",
                     UOJLocale::get('problems::source code').':'.$req['name'],

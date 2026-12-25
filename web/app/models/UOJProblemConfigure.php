@@ -41,7 +41,7 @@ class UOJProblemConfigure {
         }
         $this->problem_conf = $problem_conf;
 
-        $this->href = "/problem/{$this->problem->info['id']}/manage/data";
+        $this->href = $this->problem->getUri('/manage/data');
 
         $this->simple_form = new UOJForm('simple');
         $this->simple_form->control_label_config['class'] = 'col-sm-3 col-sm-push-2';

@@ -152,27 +152,7 @@ requireLib('shjs');
 	}
 ?>
 
-<?php
-    if ($perm['manager_view']) {
-        HTML::echoPanel('panel-info', '测评机信息（管理员可见）', function() {
-            if (empty(UOJSubmission::info('judger'))) {
-                echo '暂无';
-            } else {
-                $judger = DB::selectFirst([
-                    "select * from judger_info",
-                    "where", [
-                        "judger_name" => UOJSubmission::info('judger')
-                    ]
-                ]);
-                if (!$judger) {
-                    echo '测评机信息损坏';
-                } else {
-                    echo '<strong>', $judger['display_name'], '：</strong>', $judger['description'];
-                }
-            }
-        });
-    }
-?>
+<?php echoJudgerInfo(UOJSubmission::cur()) ?>
 
 <?php if ($perm['content'] || $perm['manager_view']): ?>
     <?php UOJSubmission::cur()->echoContent() ?>

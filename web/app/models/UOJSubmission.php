@@ -130,20 +130,39 @@ class UOJSubmission {
         if ($ret === false) {
             $archive->unlink();
             UOJLog::error('submission failed.');
+        } elseif (UOJProblem::cur()->usesGpu()) {
+            UOJGpuQueue::kick();
         }
     }
 
-    public static function onJudged($id, $post_result, $post_judge_time) {
-        // TODO: use TID instead of judge_time to ensure the judger submitted to the correct submission!
-
+    public static function onJudged($id, $post_result, $post_judge_time, ?array $gpu_attempt = null) {
         DB::startTransaction();
+        $gpu_history_id = $gpu_attempt['history_id'] ?? null;
+        if ($gpu_attempt !== null) {
+            // Rejudge can be requested while the HTTP call is in progress. Only
+            // finish the row and stage that were claimed by this dispatcher.
+            $table = $gpu_history_id === null ? 'submissions' : 'submissions_history';
+            $current = DB::selectFirst(["select id from $table", "where", [
+                'id' => $gpu_history_id ?? $id, 'status' => $gpu_attempt['status'],
+                'judge_time' => $post_judge_time, 'judger' => 'gpu'
+            ], DB::for_update()]);
+            if (!$current) {
+                DB::rollback();
+                return false;
+            }
+        }
         $submission = static::query($id);
         if (!$submission) {
             UOJLog::error("cannot submit result to submission $id");
             DB::rollback();
             return false;
         }
-        if ($submission->info['judge_time'] !== $post_judge_time) {
+        if ($gpu_history_id !== null) {
+            if (!$submission->loadHistoryByTID($gpu_history_id) || $submission->info['judge_time'] !== $post_judge_time) {
+                DB::rollback();
+                return false;
+            }
+        } elseif ($submission->info['judge_time'] !== $post_judge_time) {
             if (!$submission->loadHistoryByTime($post_judge_time, UOJTime::FORMAT)) {
                 UOJLog::error("cannot submit result to submission $id with judge_time $post_judge_time");
                 DB::rollback();
@@ -186,7 +205,8 @@ class UOJSubmission {
 				];
 			}
 
-            if ($submission->getContent('final_test_config')) {
+            if ($submission->getContent('final_test_config') &&
+                !($gpu_attempt !== null && ($result['error'] ?? '') === 'Judgment Failed')) {
 				$set_q['status'] = 'Judged, Waiting';
 			}
 
@@ -208,7 +228,7 @@ class UOJSubmission {
                 ];
             }
 		} else {
-            // do nothing...
+            DB::rollback();
             return;
         }
 
@@ -225,7 +245,7 @@ class UOJSubmission {
                 "where", [
                     'submission_id' => $submission->info['id'],
                     'judge_time' => $submission->info['judge_time']
-                ]
+                ] + ($gpu_history_id !== null ? ['id' => $gpu_history_id] : [])
             ]);
         }
         DB::commit();
@@ -289,6 +309,9 @@ class UOJSubmission {
         }
         foreach ($bucket as $h => $b) {
             static::rejudgeSimilarSubmissions($b, $cfg);
+        }
+        if ($bucket) {
+            UOJGpuQueue::kick();
         }
     }
     /**
@@ -683,10 +706,7 @@ class UOJSubmission {
                 'id' => $tid
             ],
         ]);
-        if ($his['type'] !== 'minor') {
-            return false;
-        }
-        if (!$his) {
+        if (!$his || $his['type'] !== 'minor') {
             return false;
         }
         static::roundScoreInArray($his, 'actual_score');

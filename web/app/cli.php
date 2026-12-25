@@ -10,6 +10,9 @@ requirePHPLib('svn');
 // TODO: more powerful argv parser
 
 $handlers = [
+    'gpu:dispatch' => function () {
+        UOJGpuQueue::drain();
+    },
 	'upgrade:up' => function ($name) {
 		if (func_num_args() != 1) {
 			print("php cli.php upgrade:up <name>\n");
@@ -72,7 +75,7 @@ $handlers = [
 	},
 	'problem:sync' => function($id) {
 		if (func_num_args() != 1) {
-			print("php cli.php problem:sync <id>\n");
+			print("php cli.php problem:sync <internal-id or G-number>\n");
 			exit(1);
 		}
 		$www_data = posix_getpwnam("www-data");
@@ -80,7 +83,8 @@ $handlers = [
 			print("please run the command as www-data\n");
 			exit(1);
 		}
-		$problem = UOJProblem::query($id);
+		// Existing SVN hooks pass the internal numeric ID.
+		$problem = UOJProblem::query(validateUInt($id) ? $id : UOJProblem::resolveNumber($id));
 		if (!$problem) {
 			print("problem {$id} does not exist\n");
 			exit(1);

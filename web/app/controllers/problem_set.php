@@ -1,31 +1,4 @@
 <?php
-	requirePHPLib('judger');
-	requirePHPLib('svn');
-	
-	if (isSuperUser($myUser)) {
-		$new_problem_form = new UOJForm('new_problem');
-		$new_problem_form->handle = function() {
-			DB::insert([
-                "insert into problems",
-                "(title, is_hidden, submission_requirement)",
-                "values", DB::tuple(["New Problem", 1, "{}"])
-            ]);
-			$id = DB::insert_id();
-			DB::insert([
-                "insert into problems_contents",
-                "(id, statement, statement_md)",
-                "values", DB::tuple([$id, "", ""])
-            ]);
-			svnNewProblem($id);
-		};
-		$new_problem_form->submit_button_config['align'] = 'right';
-		$new_problem_form->submit_button_config['class_str'] = 'btn btn-primary';
-		$new_problem_form->submit_button_config['text'] = UOJLocale::get('problems::add new');
-		$new_problem_form->submit_button_config['smart_confirm'] = '';
-		
-		$new_problem_form->runAtServer();
-	}
-	
 	function getProblemTR($info) {
 		$problem = new UOJProblem($info);
 
@@ -35,22 +8,24 @@
 		} else {
 			$html .= '<td>';
 		}
-		$html .= "#{$info['id']}</td>";
+		$number = $problem->publicNumber();
+		$html .= "#{$number}</td>";
 		$html .= '<td class="text-left">';
 		if ($info['is_hidden']) {
 			$html .= ' <span class="text-danger">[隐藏]</span> ';
 		}
 		$html .= $problem->getLink(['with' => 'none']);
 		if (isset($_COOKIE['show_tags_mode'])) {
+			$html .= ' ';
 			foreach ($problem->queryTags() as $tag) {
-				$html .= '<a class="uoj-problem-tag">'.'<span class="badge">'.HTML::escape($tag).'</span>'.'</a>';
+				$html .= '<a href="?tag='.rawurlencode($tag).'"><span class="badge">'.HTML::escape($tag).'</span></a> ';
 			}
 		}
 		$html .= '</td>';
 		if (isset($_COOKIE['show_submit_mode'])) {
 			$perc = $info['submit_num'] > 0 ? round(100 * $info['ac_num'] / $info['submit_num']) : 0;
-			$html .= '<td><a href="/submissions?problem_id='.$info['id'].'&min_score=100&max_score=100">&times;'.$info['ac_num'].'</a></td>';
-			$html .= '<td><a href="/submissions?problem_id='.$info['id'].'">&times;'.$info['submit_num'].'</a></td>';
+			$html .= '<td><a href="/submissions?problem_id='.$number.'&min_score=100&max_score=100">&times;'.$info['ac_num'].'</a></td>';
+			$html .= '<td><a href="/submissions?problem_id='.$number.'">&times;'.$info['submit_num'].'</a></td>';
 			$html .= '<td>';
 			$html .= '<div class="progress bot-buffer-no">';
 			$html .= '<div class="progress-bar progress-bar-success" role="progressbar" aria-valuenow="'.$perc.'" aria-valuemin="0" aria-valuemax="100" style="width: '.$perc.'%; min-width: 20px;">';
@@ -64,14 +39,17 @@
 		return $html;
 	}
 	
-	$cond = [];
-	
 	$search_tag = UOJRequest::get('tag', 'is_string', null);
-
-	$cur_tab = UOJRequest::get('tab', 'is_string', 'all');
-	if ($cur_tab == 'template') {
-		$search_tag = "模板题";
+	$search_content = trim(UOJRequest::get('search', 'is_string', ''));
+	$gpu = UOJContext::requestPath() === '/problems/ai';
+	if (!$gpu && preg_match('/^#?[Gg][1-9][0-9]{0,8}$/D', $search_content)) {
+		redirectTo('/problems/ai?search='.rawurlencode($search_content));
 	}
+	$cur_tab = $gpu ? 'ai' : 'all';
+	$cond = [
+		['problems.bank_no', $gpu ? '<' : '>', 0],
+		UOJProblem::sqlForUserCanView(Auth::user())
+	];
 	if (is_string($search_tag)) {
         $cond[] = [
             DB::rawvalue($search_tag), "in", DB::rawbracket([
@@ -81,12 +59,11 @@
         ];
 	}
 	
-	$search_content = UOJRequest::get('search', 'is_string', '');
 	$search_is_effective = false;
 	if ($search_content !== '') {
 		foreach (explode(' ', $search_content) as $key) {
 			if (strlen($key) > 0) {
-				$cond[] = DB::lor([
+				$matches = [
 					[DB::instr(DB::raw('title'), $key), '>', 0],
 					DB::exists([
 						"select tag from problems_tags",
@@ -95,15 +72,15 @@
 							"problems_tags.problem_id" => DB::raw("problems.id")
 						]
 					]),
-					"id" => $key,
-				]);
+				];
+				$number = UOJProblem::parseNumber(ltrim($key, '#'));
+				if ($number !== null) {
+					$matches['problems.bank_no'] = $number;
+				}
+				$cond[] = DB::lor($matches);
 				$search_is_effective = true;
 			}
 		}
-	}
-	
-	if (!$cond) {
-		$cond = '1';
 	}
 	
 	$header = '<tr>';
@@ -122,9 +99,9 @@
 			'name' => UOJLocale::get('problems::all problems'),
 			'url' => "/problems"
 		),
-		'template' => array(
-			'name' => UOJLocale::get('problems::template problems'),
-			'url' => "/problems/template"
+		'ai' => array(
+			'name' => UOJLocale::get('problems::ai problems'),
+			'url' => "/problems/ai"
 		)
 	);
 
@@ -138,11 +115,8 @@
             ]
         ],
         'cond' => $cond,
-        'tail' => "order by id asc",
-        'page_len' => 100,
-		'post_filter' => function ($problem) {
-			return (new UOJProblem($problem))->userCanView(Auth::user());
-		}
+        'tail' => $gpu ? "order by problems.bank_no desc" : "order by problems.bank_no asc",
+        'page_len' => 100
     ]);
 
 	if ($search_is_effective) {
@@ -165,7 +139,7 @@
 		]);
 	}
 ?>
-<?php echoUOJPageHeader(UOJLocale::get('problems')) ?>
+<?php echoUOJPageHeader($gpu ? UOJLocale::get('problems::ai problems') : UOJLocale::get('problems')) ?>
 <div class="row">
 	<div class="col-sm-4 bot-buffer-sm">
 		<?= HTML::tablist($tabs_info, $cur_tab, 'nav-pills') ?>
@@ -219,7 +193,7 @@ echo HTML::responsive_table($header, $pag->get(), [
 
 <?php if (isSuperUser(Auth::user())): ?>
 <div class="text-right">
-	<a class="btn btn-primary" href="/problem/new"><?= UOJLocale::get('problems::add new') ?></a>
+	<a class="btn btn-primary" href="/problem/new<?= $gpu ? '?bank=ai' : '' ?>"><?= UOJLocale::get('problems::add new') ?></a>
 </div>
 <?php endif ?>
 

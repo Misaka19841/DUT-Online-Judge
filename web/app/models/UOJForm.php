@@ -495,7 +495,7 @@ class UOJForm {
 			foreach ($this->data as $field) {
 				if ($field['validator_js'] == null) {
 					echo <<<EOD
-									{$field['name']}_err = data.${field['name']};
+									{$field['name']}_err = data.{$field['name']};
 
 					EOD;
 				}
@@ -514,13 +514,13 @@ class UOJForm {
 		foreach ($this->data as $field) {
 			if ($field['validator_js'] != 'always_ok') {
 				echo <<<EOD
-							if (${field['name']}_err) {
-								$('#div-${field['name']}').addClass('has-error');
-								$('#help-${field['name']}').text(${field['name']}_err);
+							if ({$field['name']}_err) {
+								$('#div-{$field['name']}').addClass('has-error');
+								$('#help-{$field['name']}').text({$field['name']}_err);
 								ok = false;
 							} else {
-								$('#div-${field['name']}').removeClass('has-error');
-								$('#help-${field['name']}').text('');
+								$('#div-{$field['name']}').removeClass('has-error');
+								$('#help-{$field['name']}').text('');
 							}
 
 					EOD;

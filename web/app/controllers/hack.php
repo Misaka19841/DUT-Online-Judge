@@ -90,6 +90,7 @@
 
 <?php if (UOJSubmission::cur()): ?>
     <?php UOJSubmission::cur()->echoStatusTable(['show_actual_score' => $perm['score']], Auth::user()) ?>
+    <?php echoJudgerInfo(UOJSubmission::cur(), '原提交测评机信息') ?>
     <?php if ($perm['content'] || $perm['manager_view']): ?>
         <?php UOJSubmission::cur()->echoContent() ?>
     <?php endif ?>

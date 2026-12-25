@@ -26,11 +26,10 @@ function is_assoc($arr) {
  * Check whether an array is a list.
  * Delete this function when using PHP 8.1
  */
-function array_is_list($arr) {
-	if ($arr === []) {
-		return true;
+if (!function_exists('array_is_list')) {
+	function array_is_list($arr) {
+		return $arr === [] || array_keys($arr) === range(0, count($arr) - 1);
 	}
-	return array_keys($arr) === range(0, count($arr) - 1);
 }
 
 function strStartWith($str, $pre) {

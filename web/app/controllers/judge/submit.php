@@ -19,6 +19,9 @@
         } else {
             $result['details'] = '<error>No Comment</error>';
         }
+        // Custom tests have no judger column, and the final pass may run on another CPU node.
+        // Use the authenticated request identity rather than a field in the posted result.
+        $result['cpu_judger'] = $_POST['judger_name'];
         return $result;
     }
 
@@ -147,13 +150,23 @@
 		die();
     }
     
-    $problem_ban_list = array_map(fn ($x) => $x['id'], DB::selectAll([
-        "select id from problems",
+    // GPU tasks are pushed by DOJ. Never give them to a polling CPU client.
+    $excluded = DB::selectAll([
+        "select id, assigned_to_judger from problems",
         "where", [
-            ["assigned_to_judger", "!=", "any"],
-            ["assigned_to_judger", "!=", $_POST['judger_name']]
+            DB::lor([
+                "assigned_to_judger" => "gpu",
+                DB::land([
+                    ["assigned_to_judger", "!=", "any"],
+                    ["assigned_to_judger", "!=", $_POST['judger_name']]
+                ])
+            ])
         ]
-    ]));
+    ]);
+    if (in_array('gpu', array_column($excluded, 'assigned_to_judger'), true)) {
+        UOJGpuQueue::recover();
+    }
+    $problem_ban_list = array_column($excluded, 'id');
     $assignCond = $problem_ban_list ? [["submissions.problem_id", "not in", DB::rawtuple($problem_ban_list)]] : [];
 	
 	$submission = null;

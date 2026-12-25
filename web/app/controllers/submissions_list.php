@@ -4,7 +4,7 @@ contest_security_mode_block_if_needed('submission', Auth::user());
 	$conds = [];
     $config = ['judge_time_hidden' => true];
 	
-	$q_problem_id = UOJRequest::get('problem_id', 'validateUInt', null);
+	$q_problem_id = UOJRequest::get('problem_id', fn($n) => UOJProblem::parseNumber($n) !== null);
 	$q_submitter = UOJRequest::get('submitter', 'validateUsername', null);
 	$q_min_score = UOJRequest::get('min_score', 'validateUFloat', null);
 	$q_max_score = UOJRequest::get('max_score', 'validateUFloat', null);
@@ -17,11 +17,11 @@ contest_security_mode_block_if_needed('submission', Auth::user());
 	}
 	
 	if ($q_problem_id !== null) {
-        $problem = UOJProblem::query($q_problem_id);
+        $problem = UOJProblem::query(UOJProblem::resolveNumber($q_problem_id));
         if ($problem) {
             $config['problem'] = $problem;
         } else {
-            $conds['problem_id'] = $q_problem_id;
+            $conds[] = '0';
         }
 	}
 	if ($q_submitter !== null) {
@@ -56,7 +56,7 @@ contest_security_mode_block_if_needed('submission', Auth::user());
 	<form id="form-search" class="form-inline" method="get">
 		<div id="form-group-problem_id" class="form-group">
 			<label for="input-problem_id" class="control-label"><?= UOJLocale::get('problems::problem id')?>:</label>
-			<input type="text" class="form-control input-sm" name="problem_id" id="input-problem_id" value="<?= $q_problem_id ?>" maxlength="4" style="width:4em" />
+			<input type="text" class="form-control input-sm" name="problem_id" id="input-problem_id" value="<?= $q_problem_id ?>" maxlength="10" style="width:7em" />
 		</div>
 		<div id="form-group-submitter" class="form-group">
 			<label for="input-submitter" class="control-label"><?= UOJLocale::get('username')?>:</label>

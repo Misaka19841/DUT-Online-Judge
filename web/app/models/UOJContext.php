@@ -2,6 +2,8 @@
 
 class UOJContext {
     public static $meta_default = [
+        'gpu_servers' => '',
+        'gpu_server_token' => '',
 		'active_duration_M' => 36,
 		'markdown' => [
 			'backend' => 'aux',
