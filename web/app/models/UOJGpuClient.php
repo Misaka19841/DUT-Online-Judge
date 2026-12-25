@@ -63,7 +63,7 @@ final class UOJGpuClient {
                 return strlen($chunk);
             }
         ]);
-        if (str_starts_with($url, 'http://')) {
+        if (strpos($url, 'http://') === 0) {
             // Keep local addresses and credentials away from system HTTP proxies.
             curl_setopt($ch, CURLOPT_PROXY, '');
         }
