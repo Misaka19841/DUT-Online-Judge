@@ -26,6 +26,7 @@ web/public/test.php
 web/app/storage/
 judger/judge_client/1/log/
 /web/public/archives/pypy3*.zip
+/web/public/archives/java21*.zip
 
 # VCS metadata from imported components
 .svn/

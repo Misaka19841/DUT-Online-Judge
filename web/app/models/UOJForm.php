@@ -319,7 +319,7 @@ class UOJForm {
 		);
 
 		if ($preferred_lang == null || !isset($languages[$preferred_lang])) {
-			$preferred_lang = Cookie::get('uoj_preferred_language');
+			$preferred_lang = UOJLang::getUpgradedLangCode(Cookie::get('uoj_preferred_language'));
 		}
 		if ($preferred_lang == null || !isset($languages[$preferred_lang])) {
 			$preferred_lang = UOJLang::$default_preferred_language;

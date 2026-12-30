@@ -19,9 +19,8 @@
 #endif
 #define UOJ_PYPY3 UOJ_PYPY3_ROOT "/bin/pypy3"
 #define UOJ_FPC "/usr/bin/fpc"
-#define UOJ_JDK8 "jdk1.8.0_202"
 #define UOJ_OPEN_JDK11 "/usr/lib/jvm/java-11-openjdk-amd64"
-#define UOJ_OPEN_JDK17 "/usr/lib/jvm/java-17-openjdk-amd64"
+#define UOJ_OPEN_JDK21 "/opt/doj-java21-21.0.13.1.2"
 
 std::string escapeshellarg(int arg) {
 	return std::to_string(arg);
@@ -130,8 +129,8 @@ bool put_class_name_to_file(const std::string &fname, const std::string &class_n
 }
 
 std::map<std::string, std::string> lang_upgrade_map = {
-    {"Java7" , "Java8"    },
-    {"Java14", "Java17"   },
+    {"Java7", "Java21"}, {"Java8", "Java21"},
+    {"Java14", "Java21"}, {"Java17", "Java21"},
 };
 
 std::string upgraded_lang(const std::string &lang) {
@@ -189,12 +188,10 @@ namespace runp {
 			return "python3";
 		} else if (lang == "PyPy3") {
 			return "pypy3";
-		} else if (lang == "Java8") {
-			return "java8";
 		} else if (lang == "Java11") {
 			return "java11";
-		} else if (lang == "Java17") {
-			return "java17";
+		} else if (lang == "Java21") {
+			return "java21";
 		} else {
 			return "default";
 		}
@@ -373,26 +370,20 @@ namespace runp {
 			full_args.push_back(program_name);
 			full_args.insert(full_args.end(), rest_args.begin(),rest_args.end());
 
-			if (type == "java8") {
+			if (type == "java21") {
 				full_args[0] = get_class_name_from_file(fs::path(full_args[0]) / ".main_class_name");
 
-				std::string jdk = UOJ_JDK8;
 				full_args.insert(full_args.begin(), {
-					fs::canonical(run_path / "runtime" / jdk / "bin" / "java"), "-Xmx2048m", "-Xss1024m",
-					"-XX:ActiveProcessorCount=1",
+					UOJ_OPEN_JDK21 "/bin/java", "-Xmx2048m", "-Xss1024m",
+					"-XX:ActiveProcessorCount=1", "-XX:+UseSerialGC",
+					"-XX:-UsePerfData", "-XX:-UseContainerSupport", "-XX:+DisableAttachMechanism",
 					"-classpath", program_name
 				});
-			} else if (type == "java11" || type == "java17") {
+			} else if (type == "java11") {
 				full_args[0] = get_class_name_from_file(fs::path(full_args[0]) / ".main_class_name");
 
-				std::string jdk;
-				if (type == "java11") {
-					jdk = UOJ_OPEN_JDK11;
-				} else { // if (type == "java17") {
-					jdk = UOJ_OPEN_JDK17;
-				}
 				full_args.insert(full_args.begin(), {
-					fs::canonical(fs::path(jdk) / "bin" / "java"), "-Xmx2048m", "-Xss1024m",
+					fs::canonical(UOJ_OPEN_JDK11 "/bin/java"), "-Xmx2048m", "-Xss1024m",
 					"-XX:ActiveProcessorCount=1",
 					"-classpath", program_name
 				});

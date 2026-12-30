@@ -49,6 +49,7 @@ const std::vector<std::pair<const char *, const char *>> suffix_search_list = {
     {"11.java", "Java11"   },
     {"14.java", "Java14"   },
     {"17.java", "Java17"   },
+    {"21.java", "Java21"   },
 };
 
 struct compile_config {
@@ -434,10 +435,12 @@ int compile_java(const compile_config &conf, const std::string &jdk) {
         fs::remove_all(conf.name);
         fs::create_directory(conf.name);
         fs::copy_file(conf.src, fs::path(conf.name) / (main_class + ".java"));
-        int ret = execute(
-            "cd", conf.name,
-            "&&", jdk + "/bin/javac", main_class + ".java"
-        );
+        const char *flags = jdk == UOJ_OPEN_JDK21
+            ? "-J-XX:ActiveProcessorCount=1 -J-XX:+UseSerialGC -J-XX:-UsePerfData "
+              "-J-XX:-UseContainerSupport -J-Xmx256m -encoding UTF-8 -proc:none"
+            : "";
+        int ret = execute("cd", escapeshellarg(conf.name), "&&", jdk + "/bin/javac",
+                          flags, main_class + ".java");
         fs::remove(fs::path(conf.name) / (main_class + ".java"));
         put_class_name_to_file(fs::path(conf.name) / ".main_class_name", main_class);
         return ret;
@@ -491,12 +494,10 @@ int compile(const compile_config &conf) {
         return compile_python3(conf);
     } else if (lang == "PyPy3") {
         return compile_pypy3(conf);
-    } else if (lang == "Java8") {
-        return compile_java(conf, conf.custom_compiler_path + "/" + UOJ_JDK8);
     } else if (lang == "Java11") {
         return compile_java(conf, UOJ_OPEN_JDK11);
-    } else if (lang == "Java17") {
-        return compile_java(conf, UOJ_OPEN_JDK17);
+    } else if (lang == "Java21") {
+        return compile_java(conf, UOJ_OPEN_JDK21);
     } else if (lang == "Pascal") {
         return compile_pas(conf);
     } else {

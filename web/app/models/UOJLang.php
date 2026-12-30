@@ -11,17 +11,20 @@ class UOJLang {
         'Python3'   => 'Python 3',
         'PyPy3'     => 'PyPy 3',
         'Python2.7' => 'Python 2.7',
-        # 'Java7'     => 'Java 7',
-        'Java8'     => 'Java 8',
-        'Java11'     => 'Java 11',
-        # 'Java14'     => 'Java 14',
-        'Java17'     => 'Java 17',
+        'Java11'    => 'Java 11',
+        'Java21'    => 'Java 21',
         'Pascal'    => 'Pascal',
     ];
 
+    // Archived languages are searchable but cannot pass new submission validation.
+    private const ARCHIVED_LANGUAGES = [
+        'Java7' => 'Java 7', 'Java8' => 'Java 8',
+        'Java14' => 'Java 14', 'Java17' => 'Java 17',
+    ];
+
     public static $lang_upgrade_map = [
-        'Java7' => 'Java8',
-        'Java14' => 'Java17'
+        'Java7' => 'Java21', 'Java8' => 'Java21',
+        'Java14' => 'Java21', 'Java17' => 'Java21',
     ];
 
     public static $default_preferred_language = 'C++14';
@@ -47,6 +50,7 @@ class UOJLang {
         '11.java' => 'Java11',
         '14.java' => 'Java14',
         '17.java' => 'Java17',
+        '21.java' => 'Java21',
     ];
 
     public static function getUpgradedLangCode($lang) {
@@ -63,10 +67,10 @@ class UOJLang {
         $is_avail = [];
         $dep_list = [
             ['C++', 'C++11', 'C++14', 'C++17', 'C++20'],
-            ['Java8', 'Java11', 'Java17']
+            // Problem requirements specify a minimum version, including old ones.
+            ['Java7', 'Java8', 'Java11', 'Java14', 'Java17', 'Java21']
         ];
         foreach ($list as $lang) {
-            $lang = static::getUpgradedLangCode($lang);
             foreach ($dep_list as $dep) {
                 $ok = false;
                 foreach ($dep as $d) {
@@ -89,14 +93,8 @@ class UOJLang {
     }
 
     public static function getLanguageDisplayName(string $lang): string {
-        $lang = static::getUpgradedLangCode($lang);
-        if (isset(static::$supported_languages[$lang])) {
-            return static::$supported_languages[$lang];
-        } elseif ($lang === '/') {
-            return $lang;
-        } else {
-            return '?';
-        }
+        return static::$supported_languages[$lang] ?? self::ARCHIVED_LANGUAGES[$lang]
+            ?? ($lang === '/' ? '/' : '?');
     }
 
     public static function getRunTypeFromLanguage(string $lang): string {
@@ -108,12 +106,10 @@ class UOJLang {
                 return "python3";
             case "PyPy3":
                 return "pypy3";
-		    case "Java8":
-                return "java8";
-		    case "Java11":
+            case "Java11":
                 return "java11";
-		    case "Java17":
-                return "java17";
+            case "Java21":
+                return "java21";
             default:
                 return "default";
         }
@@ -132,9 +128,8 @@ class UOJLang {
             case 'Python3':
             case 'PyPy3':
                 return 'sh_python';
-            case 'Java8':
             case 'Java11':
-            case 'Java17':
+            case 'Java21':
                 return 'sh_java';
             case 'C':
                 return 'sh_c';
@@ -145,10 +140,7 @@ class UOJLang {
         }
     }
 
-    /**
-     * return a list of currently supported languages that match with a given language query string
-     * if a language is outdated, be sure to change the "language" field in various submissions tables!
-     */
+    /** Match the original submission language, even after retirement. */
     public static function getMatchedLanguages(string $lang): array {
         $lang = strtolower(preg_replace('/\s+/', '', $lang));
         if ($lang == 'c++') {
@@ -160,9 +152,9 @@ class UOJLang {
         } elseif ($lang == 'pypy') {
             return ['PyPy3'];
         } elseif ($lang == 'java') {
-            return ['Java8', 'Java11', 'Java17'];
+            return ['Java7', 'Java8', 'Java11', 'Java14', 'Java17', 'Java21'];
         } else {
-            foreach (static::$supported_languages as $lang_code => $lang_display) {
+            foreach (static::$supported_languages + self::ARCHIVED_LANGUAGES as $lang_code => $lang_display) {
                 if ($lang === strtolower(preg_replace('/\s+/', '', $lang_display))) {
                     return [$lang_code];
                 }

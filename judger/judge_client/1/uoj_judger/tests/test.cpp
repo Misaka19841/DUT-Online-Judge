@@ -145,7 +145,7 @@ TEST_CASE("java test", "[run_program]") {
     };
 
     for (auto &ts : li) {
-        for (string ver : {"7", "8", "11", "14", "17"}) {
+        for (string ver : {"11", "21"}) {
             SECTION(ts.first + "-java" + ver) {
                 fs::path path = init_random_tmp_dir(ts.first + "-java");
                 config["answer_language"] = "Java" + ver;
@@ -171,7 +171,7 @@ TEST_CASE("multijava", "[run_program]") {
     };
 
     for (auto &ts : li) {
-        for (string ver : {/* "8", */ "11", "17"}) {
+        for (string ver : {"11", "21"}) {
             SECTION(ts.first + "-java" + ver) {
                 fs::path path = init_random_tmp_dir(ts.first + "-java");
 

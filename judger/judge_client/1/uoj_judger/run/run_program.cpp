@@ -149,6 +149,11 @@ void parse_args(int argc, char **argv) {
 
 	argp_parse(&run_program_argp, argc, argv, ARGP_NO_ARGS | ARGP_IN_ORDER, 0, &run_program_config);
 
+	// Old problem packages may persist a run type for an already compiled checker.
+	if (run_program_config.type == "java8" || run_program_config.type == "java17") {
+		run_program_config.type = "java21";
+	}
+
 	runp::result::result_file_name = run_program_config.result_file_name;
 
 	if (run_program_config.limits.real_time == -1) {

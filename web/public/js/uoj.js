@@ -701,6 +701,7 @@ function get_codemirror_mode(lang) {
 		case 'Java11':
 		case 'Java14':
 		case 'Java17':
+		case 'Java21':
 			return 'text/x-java';
 		case 'Pascal':
 			return 'text/x-pascal';

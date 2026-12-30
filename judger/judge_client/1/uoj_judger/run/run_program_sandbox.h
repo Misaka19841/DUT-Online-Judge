@@ -382,7 +382,7 @@ void init_conf() {
 	loads.push_back("default");
 	// Keep the native submission policy unchanged. The bundled checkers
 	// need the same libc startup calls as the interpreter on newer hosts.
-	if (config.type == "pypy3" || (config.type == "default" &&
+	if (config.type == "pypy3" || config.type == "java21" || (config.type == "default" &&
 			fs::path(realpath(config.program_name)).parent_path() ==
 				runp::run_path.parent_path() / "builtin" / "checker")) {
 		loads.push_back("libc_startup");
@@ -429,8 +429,14 @@ void init_conf() {
 		add_file_permission(name, 'w');
 	}
 
-	if (config.type == "java8") {
-		add_file_permission(runp::run_path.string() + "/runtime/" + UOJ_JDK8 + "/", 'r');
+	if (config.type == "java21" || config.type == "compiler") {
+		// HotSpot probes huge-page settings. Deny access without killing the VM.
+		soft_ban_file_name_set.insert("/sys/kernel/mm/hugepages");
+		soft_ban_file_name_set.insert("/sys/kernel/mm/transparent_hugepage/enabled");
+		soft_ban_file_name_set.insert("/sys/kernel/mm/transparent_hugepage/hpage_pmd_size");
+	}
+	if (config.type == "java21") {
+		soft_ban_file_name_set.insert("system_root");
 	} else if (config.type == "python2.7" || config.type == "python3") {
 		soft_ban_file_name_set.insert(dirname(realpath(config.program_name)) + "/__pycode__/");
 	} else if (config.type == "compiler") {
@@ -502,7 +508,26 @@ bool set_seccomp_bpf() {
 				}
 			}
 		}
-		seccomp_load(ctx);
+		if (run_program_config.type == "java21" || run_program_config.type == "compiler") {
+			// Deny feature probes with ENOSYS so libc and HotSpot fall back
+			// to the existing path checks and clone policy.
+			for (int nr : {
+				__NR_statx,
+#ifdef __NR_clone3
+				__NR_clone3,
+#endif
+#ifdef __NR_faccessat2
+				__NR_faccessat2,
+#endif
+			}) {
+				if (seccomp_rule_add(ctx, SCMP_ACT_ERRNO(ENOSYS), nr, 0) < 0) {
+					throw system_error();
+				}
+			}
+		}
+		if (seccomp_load(ctx) < 0) {
+			throw system_error();
+		}
     } catch (system_error &e) {
 		seccomp_release(ctx);
         return false;

@@ -23,14 +23,14 @@ std::vector<int> supported_soft_ban_errno_list = {
 };
 
 std::set<std::string> available_program_type_set = {
-	"default", "python2.7", "python3", "pypy3", "java8", "java11", "java17", "compiler"
+	"default", "python2.7", "python3", "pypy3", "java11", "java21", "compiler"
 };
 
 /*
  * folder program: the program to run is a folder, not a single regular file
  */
 std::set<std::string> folder_program_type_set = {
-	"java8", "java11", "java17"
+	"java11", "java21"
 };
 
 std::map<std::string, std::vector<std::pair<int, syscall_info>>> allowed_syscall_list = {
@@ -178,18 +178,6 @@ std::map<std::string, std::vector<std::pair<int, syscall_info>>> allowed_syscall
 		{__NR_getdents64     , syscall_info::unlimited()},
 	}},
 
-	{"java8", {
-		{__NR_set_tid_address  , syscall_info::count_based(1)},
-		{__NR_clone            , syscall_info::with_extra_check(ECT_CLONE_THREAD, 9)},
-
-		{__NR_futex            , syscall_info::unlimited()},
-		{__NR_getdents         , syscall_info::unlimited()},
-		{__NR_getdents64       , syscall_info::unlimited()},
-
-		{__NR_sched_getaffinity, syscall_info::unlimited()},
-		{__NR_sched_yield      , syscall_info::unlimited()},
-	}},
-
 	{"java11", {
 		{__NR_set_tid_address  , syscall_info::count_based(1)},
 		{__NR_clone            , syscall_info::with_extra_check(ECT_CLONE_THREAD, 11)},
@@ -207,13 +195,11 @@ std::map<std::string, std::vector<std::pair<int, syscall_info>>> allowed_syscall
 		{__NR_clock_nanosleep  , syscall_info::unlimited()},
 	}},
 
-	{"java17", {
-		{__NR_set_tid_address  , syscall_info::count_based(1)},
-		{__NR_clone            , syscall_info::with_extra_check(ECT_CLONE_THREAD, 13)},
-		{__NR_prctl            , syscall_info::unlimited()}, // TODO: add extra checks for prctl
-		{__NR_prlimit64        , syscall_info::unlimited()}, // TODO: add extra checks for prlimit64
+	{"java21", {
+		// The pinned JVM starts 12 threads with Serial GC and one active CPU.
+		{__NR_clone            , syscall_info::with_extra_check(ECT_CLONE_THREAD, 12)},
+		{__NR_prctl            , syscall_info::soft_ban()},
 
-		{__NR_futex            , syscall_info::unlimited()},
 		{__NR_getdents         , syscall_info::unlimited()},
 		{__NR_getdents64       , syscall_info::unlimited()},
 
@@ -328,16 +314,11 @@ std::map<std::string, std::vector<std::string>> statable_file_name_list = {
 		"/usr/lib",
 	}},
 
-	{"java8", {
-		"/usr/java/",
-		"/tmp/",
-	}},
-
 	{"java11", {
 		"/tmp/",
 	}},
 
-	{"java17", {
+	{"java21", {
 		"/tmp/",
 	}},
 
@@ -396,10 +377,6 @@ std::map<std::string, std::vector<std::string>> readable_file_name_list = {
 		UOJ_PYPY3_ROOT "/",
 	}},
 
-	{"java8", {
-		"/sys/fs/cgroup/",
-	}},
-
 	{"java11", {
 		UOJ_OPEN_JDK11 "/",
 		"/sys/fs/cgroup/",
@@ -407,16 +384,14 @@ std::map<std::string, std::vector<std::string>> readable_file_name_list = {
 		"/usr/share/java/",
 	}},
 
-	{"java17", {
-		UOJ_OPEN_JDK17 "/",
-		"/sys/fs/cgroup/",
-		"/etc/java-17-openjdk/",
-		"/usr/share/java/",
+	{"java21", {
+		UOJ_OPEN_JDK21 "/",
 	}},
 
 	{"compiler", {
 		"system_root",
 		UOJ_PYPY3_ROOT "/",
+		UOJ_OPEN_JDK21 "/",
 		"/usr/",
 		"/lib/",
 		"/lib64/",
@@ -429,7 +404,6 @@ std::map<std::string, std::vector<std::string>> readable_file_name_list = {
 		"/etc/python3.9/",
 		"/etc/fpc-3.0.4.cfg",
 		"/etc/java-11-openjdk/",
-		"/etc/java-17-openjdk/",
 	}}
 };
 
@@ -437,7 +411,7 @@ std::map<std::string, std::vector<std::string>> writable_file_name_list = {
 	{"default", {
 		"/dev/null",
 
-		// for java11 and java17
+		// for HotSpot
 		"/proc/self/coredump_filter",
 	}},
 
