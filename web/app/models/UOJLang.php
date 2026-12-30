@@ -9,6 +9,7 @@ class UOJLang {
         'C++20'     => 'C++ 20',
         'C'         => 'C',
         'Python3'   => 'Python 3',
+        'PyPy3'     => 'PyPy 3',
         'Python2.7' => 'Python 2.7',
         # 'Java7'     => 'Java 7',
         'Java8'     => 'Java 8',
@@ -40,6 +41,7 @@ class UOJLang {
         '.pas'   => 'Pascal',
         '2.7.py' => 'Python2.7',
         '.py'    => 'Python3',
+        '.pypy3.py' => 'PyPy3',
         '7.java' => 'Java7',
         '8.java' => 'Java8',
         '11.java' => 'Java11',
@@ -102,8 +104,10 @@ class UOJLang {
         switch ($lang) {
             case "Python2.7":
                 return "python2.7";
-		    case "Python3":
+            case "Python3":
                 return "python3";
+            case "PyPy3":
+                return "pypy3";
 		    case "Java8":
                 return "java8";
 		    case "Java11":
@@ -126,6 +130,7 @@ class UOJLang {
                 return 'sh_cpp';
             case 'Python2.7':
             case 'Python3':
+            case 'PyPy3':
                 return 'sh_python';
             case 'Java8':
             case 'Java11':
@@ -151,7 +156,9 @@ class UOJLang {
         } elseif ($lang == 'python2') {
             return ['Python2.7'];
         } elseif ($lang == 'python') {
-            return ['Python2.7', 'Python3'];
+            return ['Python2.7', 'Python3', 'PyPy3'];
+        } elseif ($lang == 'pypy') {
+            return ['PyPy3'];
         } elseif ($lang == 'java') {
             return ['Java8', 'Java11', 'Java17'];
         } else {

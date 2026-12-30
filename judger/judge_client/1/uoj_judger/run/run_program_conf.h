@@ -23,7 +23,7 @@ std::vector<int> supported_soft_ban_errno_list = {
 };
 
 std::set<std::string> available_program_type_set = {
-	"default", "python2.7", "python3", "java8", "java11", "java17", "compiler"
+	"default", "python2.7", "python3", "pypy3", "java8", "java11", "java17", "compiler"
 };
 
 /*
@@ -166,6 +166,18 @@ std::map<std::string, std::vector<std::pair<int, syscall_info>>> allowed_syscall
 		{__NR_getdents64     , syscall_info::unlimited()},
 	}},
 
+	// Startup of dynamically linked programs on newer glibc. Deny rseq
+	// with EPERM so libc can use its fallback without terminating the run.
+	{"libc_startup", {
+		{__NR_set_tid_address, syscall_info::count_based(1)},
+		{__NR_futex          , syscall_info::unlimited()},
+		{__NR_rseq           , syscall_info::soft_ban()},
+	}},
+
+	{"pypy3", {
+		{__NR_getdents64     , syscall_info::unlimited()},
+	}},
+
 	{"java8", {
 		{__NR_set_tid_address  , syscall_info::count_based(1)},
 		{__NR_clone            , syscall_info::with_extra_check(ECT_CLONE_THREAD, 9)},
@@ -214,6 +226,7 @@ std::map<std::string, std::vector<std::pair<int, syscall_info>>> allowed_syscall
 
 	{"compiler", {
 		{__NR_set_tid_address  , syscall_info::unlimited()},
+		{__NR_rseq             , syscall_info::soft_ban()},
 		{__NR_futex            , syscall_info::unlimited()},
 
 		{__NR_clone            , syscall_info::unlimited()},
@@ -379,6 +392,10 @@ std::map<std::string, std::vector<std::string>> readable_file_name_list = {
 		"/usr/lib/dist-python",
 	}},
 
+	{"pypy3", {
+		UOJ_PYPY3_ROOT "/",
+	}},
+
 	{"java8", {
 		"/sys/fs/cgroup/",
 	}},
@@ -399,6 +416,7 @@ std::map<std::string, std::vector<std::string>> readable_file_name_list = {
 
 	{"compiler", {
 		"system_root",
+		UOJ_PYPY3_ROOT "/",
 		"/usr/",
 		"/lib/",
 		"/lib64/",

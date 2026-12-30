@@ -244,6 +244,7 @@ function echoSubmissionContent($submission, $requirement) {
 					break;
 				case 'Python2.7':
 				case 'Python3':
+				case 'PyPy3':
 					$sh_class = 'sh_python';
 					break;
 				case 'Java7':

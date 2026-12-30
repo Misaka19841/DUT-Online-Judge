@@ -15,6 +15,7 @@
 #include <string>
 #include <memory>
 #include <filesystem>
+#include <functional>
 
 #include <unistd.h>
 #include <sys/file.h>

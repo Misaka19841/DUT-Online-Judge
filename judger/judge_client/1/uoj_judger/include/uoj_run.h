@@ -14,6 +14,10 @@
 #define UOJ_GPLUSPLUS "/usr/bin/g++-10"
 #define UOJ_PYTHON2_7 "/usr/bin/python2.7"
 #define UOJ_PYTHON3 "/usr/bin/python3.9"
+#ifndef UOJ_PYPY3_ROOT
+#define UOJ_PYPY3_ROOT "/opt/pypy3.12-v8.1.1-linux64"
+#endif
+#define UOJ_PYPY3 UOJ_PYPY3_ROOT "/bin/pypy3"
 #define UOJ_FPC "/usr/bin/fpc"
 #define UOJ_JDK8 "jdk1.8.0_202"
 #define UOJ_OPEN_JDK11 "/usr/lib/jvm/java-11-openjdk-amd64"
@@ -183,6 +187,8 @@ namespace runp {
 			return "python2.7";
 		} else if (lang == "Python3") {
 			return "python3";
+		} else if (lang == "PyPy3") {
+			return "pypy3";
 		} else if (lang == "Java8") {
 			return "java8";
 		} else if (lang == "Java11") {
@@ -397,6 +403,10 @@ namespace runp {
 			} else if (type == "python3") {
 				full_args.insert(full_args.begin(), {
 					UOJ_PYTHON3, "-I", "-B"
+				});
+			} else if (type == "pypy3") {
+				full_args.insert(full_args.begin(), {
+					UOJ_PYPY3, "-I", "-B"
 				});
 			}
 		}

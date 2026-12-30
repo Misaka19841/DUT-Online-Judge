@@ -380,6 +380,13 @@ void init_conf() {
 
 	vector<string> loads;
 	loads.push_back("default");
+	// Keep the native submission policy unchanged. The bundled checkers
+	// need the same libc startup calls as the interpreter on newer hosts.
+	if (config.type == "pypy3" || (config.type == "default" &&
+			fs::path(realpath(config.program_name)).parent_path() ==
+				runp::run_path.parent_path() / "builtin" / "checker")) {
+		loads.push_back("libc_startup");
+	}
 	if (config.allow_proc) {
 		loads.push_back("allow_proc");
 	}

@@ -5,7 +5,11 @@
 PointInfo test(int i) {
     TestPointConfig tpc = TestPointConfig();
     tpc.limit = conf_run_limit(i, RL_DEFAULT);
-    tpc.limit = conf_run_limit(conf_str("answer_language"), i, tpc.limit);
+    string lang = conf_str("answer_language");
+    if (lang == "PyPy3") {
+        tpc.limit = conf_run_limit("Python3", i, tpc.limit);
+    }
+    tpc.limit = conf_run_limit(lang, i, tpc.limit);
     return test_point("answer", i, tpc);
 }
 

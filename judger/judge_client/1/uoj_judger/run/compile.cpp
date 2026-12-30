@@ -8,6 +8,7 @@
 #include <utility>
 #include <stdexcept>
 #include <argp.h>
+#include <unistd.h>
 
 #include "uoj_run.h"
 
@@ -42,6 +43,7 @@ const std::vector<std::pair<const char *, const char *>> suffix_search_list = {
     {".pas"   , "Pascal"   },
     {"2.7.py" , "Python2.7"},
     {".py"    , "Python3"  },
+    {".pypy3.py", "PyPy3"  },
     {"7.java" , "Java7"    },
     {"8.java" , "Java8"    },
     {"11.java", "Java11"   },
@@ -403,6 +405,25 @@ int compile_python3(const compile_config &conf) {
 		"    sys.exit(1)\n";
 	return execute(UOJ_PYTHON3, "-I", "-B", "-O", "-c", escapeshellarg(compiler_code));
 }
+int compile_pypy3(const compile_config &conf) {
+    if (!conf.implementer.empty()) {
+        throw language_not_supported_error();
+    }
+    // PyPy treats an extensionless program (e.g. "answer") as source, even
+    // when it contains PyPy bytecode. Check syntax without running the entry.
+    const char *check_source =
+        "import sys\n"
+        "sys.tracebacklimit = 0\n"
+        "src, dest = sys.argv[1:]\n"
+        "with open(src, 'rb') as f:\n"
+        "    code = f.read()\n"
+        "compile(code, dest + '.py', 'exec')\n"
+        "with open(dest, 'wb') as f:\n"
+        "    f.write(code)\n";
+    execl(UOJ_PYPY3, UOJ_PYPY3, "-I", "-B", "-S", "-c", check_source,
+          conf.src.c_str(), conf.name.c_str(), (char *)nullptr);
+    throw compile_error("Failed to start PyPy3 on the judge.");
+}
 int compile_java(const compile_config &conf, const std::string &jdk) {
     if (!conf.implementer.empty()) {
         throw language_not_supported_error();
@@ -468,6 +489,8 @@ int compile(const compile_config &conf) {
         return compile_python2_7(conf);
     } else if (lang == "Python3") {
         return compile_python3(conf);
+    } else if (lang == "PyPy3") {
+        return compile_pypy3(conf);
     } else if (lang == "Java8") {
         return compile_java(conf, conf.custom_compiler_path + "/" + UOJ_JDK8);
     } else if (lang == "Java11") {

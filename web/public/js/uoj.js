@@ -694,6 +694,7 @@ function get_codemirror_mode(lang) {
 			return 'text/x-csrc';
 		case 'Python2.7':
 		case 'Python3':
+		case 'PyPy3':
 			return 'text/x-python';
 		case 'Java7':
 		case 'Java8':
